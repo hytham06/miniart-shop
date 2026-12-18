@@ -9,12 +9,14 @@ import {
   ImagePlus,
   Loader2,
   Plus,
+  Scissors,
   Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { formatJod } from '@/lib/constants';
+import { trimTransparentBlob } from '@/lib/image-editor-utils';
 import {
   deleteProduct,
   isSupabaseConfigured,
@@ -24,6 +26,7 @@ import {
 } from '@/lib/store-service';
 import { productFormSchema } from '@/lib/validators';
 import type { Product, ProductCategory, ProductVariant, ReadyStatus } from '@/types';
+import { ProductImageEditorModal } from './ProductImageEditorModal';
 
 interface ProductManagerProps {
   products: Product[];
@@ -95,15 +98,20 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
   const [railOrder, setRailOrder] = useState('1');
   const [imageUrl, setImageUrl] = useState('');
 
-  // Original + Automatic Background Removal state
+  // Original + Automatic Background Removal + Manual Editor state
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [useOriginalImage, setUseOriginalImage] = useState(false);
   const [originalFile, setOriginalFile] = useState<File | null>(null);
   const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
+  const [rawCutoutPreviewUrl, setRawCutoutPreviewUrl] = useState<string | null>(null);
   const [cutoutFile, setCutoutFile] = useState<File | null>(null);
   const [cutoutPreviewUrl, setCutoutPreviewUrl] = useState<string | null>(null);
+  const [editedPreviewUrl, setEditedPreviewUrl] = useState<string | null>(null);
+  const [editedAlreadyUploaded, setEditedAlreadyUploaded] = useState(false);
   const [removingBg, setRemovingBg] = useState(false);
+  const [bgProgress, setBgProgress] = useState<number | null>(null);
   const [bgWarning, setBgWarning] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   const [dragActive, setDragActive] = useState(false);
   const [variants, setVariants] = useState<ProductVariant[]>([EMPTY_VARIANT]);
@@ -120,16 +128,27 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
     if (originalPreviewUrl && originalPreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(originalPreviewUrl);
     }
+    if (rawCutoutPreviewUrl && rawCutoutPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(rawCutoutPreviewUrl);
+    }
     if (cutoutPreviewUrl && cutoutPreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(cutoutPreviewUrl);
     }
+    if (editedPreviewUrl && editedPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(editedPreviewUrl);
+    }
     setOriginalFile(null);
     setOriginalPreviewUrl(null);
+    setRawCutoutPreviewUrl(null);
     setCutoutFile(null);
     setCutoutPreviewUrl(null);
+    setEditedPreviewUrl(null);
+    setEditedAlreadyUploaded(false);
     setUseOriginalImage(false);
     setRemovingBg(false);
+    setBgProgress(null);
     setBgWarning(null);
+    setEditorOpen(false);
   };
 
   const openCreate = () => {
@@ -185,14 +204,44 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
 
   const runBackgroundRemoval = async (sourceFile: File) => {
     setRemovingBg(true);
+    setBgProgress(null);
     setBgWarning(null);
     try {
       const { removeBackground } = await import('@imgly/background-removal');
-      const resultBlob = await removeBackground(sourceFile, {
-        output: { format: 'image/png' },
+      const progressCb = (_key: string, current: number, total: number) => {
+        if (total > 0) {
+          setBgProgress(Math.min(99, Math.round((current / total) * 100)));
+        }
+      };
+
+      let resultBlob: Blob;
+      try {
+        // High-accuracy full-precision ISNet model first
+        resultBlob = await removeBackground(sourceFile, {
+          model: 'isnet',
+          output: { format: 'image/png', quality: 1 },
+          progress: progressCb,
+        });
+      } catch {
+        // Fallback to fp16 model on memory-constrained browsers
+        resultBlob = await removeBackground(sourceFile, {
+          model: 'isnet_fp16',
+          output: { format: 'image/png', quality: 1 },
+          progress: progressCb,
+        });
+      }
+
+      // Preserve full-frame untrimmed cutout so Restore brush aligns 1:1 with original photo
+      const rawUrl = URL.createObjectURL(resultBlob);
+      setRawCutoutPreviewUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return rawUrl;
       });
+
+      // Auto-trim empty transparent padding (~5% margin) for crisp centered display on the rail
+      const trimmedBlob = await trimTransparentBlob(resultBlob, 0.05);
       const baseName = sourceFile.name.replace(/\.[^.]+$/, '') || 'product';
-      const pngFile = new File([resultBlob], `${baseName}-cutout.png`, {
+      const pngFile = new File([trimmedBlob], `${baseName}-cutout.png`, {
         type: 'image/png',
       });
       const cutoutUrl = URL.createObjectURL(pngFile);
@@ -201,6 +250,11 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
         if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
         return cutoutUrl;
       });
+      setEditedPreviewUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setEditedAlreadyUploaded(false);
       setUseOriginalImage(false);
     } catch {
       setBgWarning(
@@ -211,6 +265,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
       setUseOriginalImage(true);
     } finally {
       setRemovingBg(false);
+      setBgProgress(null);
     }
   };
 
@@ -228,15 +283,24 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
     if (originalPreviewUrl && originalPreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(originalPreviewUrl);
     }
+    if (rawCutoutPreviewUrl && rawCutoutPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(rawCutoutPreviewUrl);
+    }
     if (cutoutPreviewUrl && cutoutPreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(cutoutPreviewUrl);
+    }
+    if (editedPreviewUrl && editedPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(editedPreviewUrl);
     }
 
     const origUrl = URL.createObjectURL(file);
     setOriginalFile(file);
     setOriginalPreviewUrl(origUrl);
+    setRawCutoutPreviewUrl(null);
     setCutoutFile(null);
     setCutoutPreviewUrl(null);
+    setEditedPreviewUrl(null);
+    setEditedAlreadyUploaded(false);
     setUseOriginalImage(!autoRemoveBg);
 
     if (autoRemoveBg) {
@@ -244,9 +308,57 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
     }
   };
 
-  const activeFileToUpload = !useOriginalImage && cutoutFile ? cutoutFile : originalFile;
-  const activePreviewSrc =
-    (!useOriginalImage && cutoutPreviewUrl) || originalPreviewUrl || imageUrl;
+  const handleEditorSave = async (editedFile: File) => {
+    setUploadError(null);
+    const previewUrl = URL.createObjectURL(editedFile);
+    setEditedPreviewUrl((prev) => {
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return previewUrl;
+    });
+    setCutoutPreviewUrl((prev) => {
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return previewUrl;
+    });
+    setUseOriginalImage(false);
+
+    if (supabaseReady) {
+      const uploaded = await uploadImageToStorage(editedFile, 'products');
+      setImageUrl(uploaded.url);
+      setCutoutFile(null);
+      setEditedAlreadyUploaded(true);
+      showToast(
+        locale === 'ar'
+          ? 'تم حفظ التعديلات ورفع الصورة الشفافة بنجاح'
+          : 'Edits saved and transparent PNG uploaded',
+        'success'
+      );
+    } else {
+      setCutoutFile(editedFile);
+      setEditedAlreadyUploaded(false);
+      showToast(
+        locale === 'ar'
+          ? 'تم حفظ التعديلات محلياً'
+          : 'Edits applied locally',
+        'success'
+      );
+    }
+  };
+
+  const activeFileToUpload = useOriginalImage
+    ? originalFile
+    : editedAlreadyUploaded
+      ? null
+      : cutoutFile || originalFile;
+
+  const activePreviewSrc = useOriginalImage
+    ? originalPreviewUrl || imageUrl
+    : editedPreviewUrl || cutoutPreviewUrl || originalPreviewUrl || imageUrl;
+
+  const editorWorkingSrc = useOriginalImage
+    ? originalPreviewUrl || imageUrl
+    : editedPreviewUrl || rawCutoutPreviewUrl || cutoutPreviewUrl || originalPreviewUrl || imageUrl;
+
+  const editorOriginalSrc = originalPreviewUrl || imageUrl || editorWorkingSrc;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -588,11 +700,11 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
                       label={locale === 'ar' ? 'إزالة الخلفية تلقائياً' : 'Auto Remove Background'}
                       onChange={(next) => {
                         setAutoRemoveBg(next);
-                        if (next && originalFile && !cutoutFile) {
+                        if (next && originalFile && !cutoutFile && !editedPreviewUrl) {
                           runBackgroundRemoval(originalFile);
                         } else if (!next) {
                           setUseOriginalImage(true);
-                        } else if (next && cutoutFile) {
+                        } else if (next && (cutoutFile || editedPreviewUrl)) {
                           setUseOriginalImage(false);
                         }
                       }}
@@ -609,52 +721,71 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
                 />
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                  {/* Live Cutout / Original Preview with Transparency Checkerboard */}
-                  <div className="checkerboard-bg relative flex aspect-square items-center justify-center overflow-hidden rounded-sm border border-black/15 dark:border-white/15 sm:col-span-4">
-                    {activePreviewSrc ? (
-                      <>
-                        <Image
-                          src={activePreviewSrc}
-                          alt="Live product preview"
-                          fill
-                          sizes="200px"
-                          className="object-contain p-1"
-                        />
-                        {!removingBg && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              clearImageFiles();
-                              setImageUrl('');
-                            }}
-                            aria-label="Remove image"
-                            className="absolute end-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-sm bg-black/75 text-white hover:bg-red-600"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <div className="flex flex-col items-center text-neutral-400">
-                        <ImagePlus className="h-7 w-7" />
-                        <span className="mt-1 text-[10px]">
-                          {locale === 'ar' ? 'معاينة الصورة' : 'Image Preview'}
-                        </span>
-                      </div>
-                    )}
+                  {/* Live Cutout / Original Preview with Transparency Checkerboard + Quick Edit Button */}
+                  <div className="flex flex-col gap-2 sm:col-span-4">
+                    <div className="checkerboard-bg relative flex aspect-square items-center justify-center overflow-hidden rounded-sm border border-black/15 dark:border-white/15">
+                      {activePreviewSrc ? (
+                        <>
+                          <Image
+                            src={activePreviewSrc}
+                            alt="Live product preview"
+                            fill
+                            sizes="200px"
+                            className="object-contain p-1.5"
+                          />
+                          {!removingBg && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                clearImageFiles();
+                                setImageUrl('');
+                              }}
+                              aria-label="Remove image"
+                              className="absolute end-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-sm bg-black/75 text-white hover:bg-red-600"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <div className="flex flex-col items-center text-neutral-400">
+                          <ImagePlus className="h-7 w-7" />
+                          <span className="mt-1 text-[10px]">
+                            {locale === 'ar' ? 'معاينة الصورة' : 'Image Preview'}
+                          </span>
+                        </div>
+                      )}
 
-                    {/* Processing Overlay */}
-                    {removingBg && (
-                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/65 px-2 text-center text-white backdrop-blur-[2px]">
-                        <Loader2 className="h-6 w-6 animate-spin" />
-                        <span className="mt-2 text-[11px] font-bold">
-                          {locale === 'ar' ? 'جاري إزالة الخلفية...' : 'Removing background...'}
-                        </span>
-                      </div>
+                      {/* Processing Overlay */}
+                      {removingBg && (
+                        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/65 px-2 text-center text-white backdrop-blur-[2px]">
+                          <Loader2 className="h-6 w-6 animate-spin" />
+                          <span className="mt-2 text-[11px] font-bold">
+                            {locale === 'ar' ? 'جاري إزالة الخلفية...' : 'Removing background...'}
+                          </span>
+                          {bgProgress !== null && (
+                            <span className="mt-1 text-[10px] font-semibold tabular-nums text-neutral-200">
+                              {bgProgress}%
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Built-in Quick Crop & Erase/Restore Modal Trigger */}
+                    {activePreviewSrc && !removingBg && (
+                      <button
+                        type="button"
+                        onClick={() => setEditorOpen(true)}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-sm border border-[#121214] bg-white px-3 py-2 text-xs font-bold text-[#121214] transition-colors hover:bg-[#121214] hover:text-white dark:border-white dark:bg-[#18181c] dark:text-white dark:hover:bg-white dark:hover:text-[#121214]"
+                      >
+                        <Scissors className="h-3.5 w-3.5" />
+                        <span>{locale === 'ar' ? 'تعديل / قص الصورة' : 'Edit / Crop Image'}</span>
+                      </button>
                     )}
                   </div>
 
-                  {/* Dropzone + Original vs Cutout Switch + Direct URL */}
+                  {/* Dropzone + Segmented Cutout/Original Switch + Direct URL */}
                   <div className="flex flex-col justify-between gap-3 sm:col-span-8">
                     <div
                       onClick={() => fileRef.current?.click()}
@@ -686,55 +817,55 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
                       </p>
                       <p className="mt-0.5 text-[11px] text-neutral-500">
                         {locale === 'ar'
-                          ? 'تتم إزالة الخلفية مجاناً داخل المتصفح وحفظها كـ PNG شفاف'
-                          : 'Background removed free in-browser as transparent PNG'}
+                          ? 'إزالة خلفية عالية الدقة (ISNet) مع قص تلقائي للهوامش + أداة قص ومسح مدمجة'
+                          : 'High-accuracy (ISNet) background removal, auto-trimmed margins + built-in editor'}
                       </p>
                     </div>
 
-                    {/* Compare & Toggle: Cutout PNG vs Original Image */}
+                    {/* Quick Segmented Toggle: Cutout PNG vs Original Image */}
                     {originalFile && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border border-black/12 bg-white px-3 py-2 text-[11px] dark:border-white/12 dark:bg-[#18181c]">
-                        <span className="font-semibold text-neutral-600 dark:text-neutral-300">
-                          {removingBg
-                            ? locale === 'ar'
-                              ? 'جاري إزالة الخلفية...'
-                              : 'Removing background...'
-                            : !useOriginalImage && cutoutFile
-                              ? locale === 'ar'
-                                ? 'الصورة المحددة: بدون خلفية (PNG)'
-                                : 'Selected: Transparent PNG'
-                              : locale === 'ar'
-                                ? 'الصورة المحددة: الأصلية'
-                                : 'Selected: Original Photo'}
-                        </span>
+                      <div className="space-y-2 border border-black/12 bg-white p-2.5 dark:border-white/12 dark:bg-[#18181c]">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            disabled={removingBg}
+                            onClick={() => {
+                              if (cutoutPreviewUrl || editedPreviewUrl) {
+                                setUseOriginalImage(false);
+                              } else {
+                                runBackgroundRemoval(originalFile);
+                              }
+                            }}
+                            className={`rounded-sm border px-2.5 py-2 text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                              !useOriginalImage
+                                ? 'border-[#121214] bg-[#121214] text-white dark:border-white dark:bg-white dark:text-[#121214]'
+                                : 'border-black/15 text-neutral-700 hover:border-[#121214] dark:border-white/15 dark:text-neutral-200'
+                            }`}
+                          >
+                            {locale === 'ar' ? 'بدون خلفية (تلقائي)' : 'No Background (Auto)'}
+                          </button>
 
-                        <div className="flex items-center gap-1.5">
-                          {cutoutFile ? (
-                            <button
-                              type="button"
-                              onClick={() => setUseOriginalImage((v) => !v)}
-                              className="rounded-sm border border-black/20 px-2.5 py-1 font-bold hover:border-[#121214] dark:border-white/20"
-                            >
-                              {useOriginalImage
-                                ? locale === 'ar'
-                                  ? 'استخدام بدون خلفية'
-                                  : 'Use Cutout PNG'
-                                : locale === 'ar'
-                                  ? 'استخدام الصورة الأصلية'
-                                  : 'Use Original Image'}
-                            </button>
-                          ) : (
-                            !removingBg && (
-                              <button
-                                type="button"
-                                onClick={() => runBackgroundRemoval(originalFile)}
-                                className="rounded-sm border border-black/20 px-2.5 py-1 font-bold hover:border-[#121214] dark:border-white/20"
-                              >
-                                {locale === 'ar' ? 'إزالة الخلفية الآن' : 'Remove BG Now'}
-                              </button>
-                            )
-                          )}
+                          <button
+                            type="button"
+                            disabled={removingBg}
+                            onClick={() => setUseOriginalImage(true)}
+                            className={`rounded-sm border px-2.5 py-2 text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                              useOriginalImage
+                                ? 'border-[#121214] bg-[#121214] text-white dark:border-white dark:bg-white dark:text-[#121214]'
+                                : 'border-black/15 text-neutral-700 hover:border-[#121214] dark:border-white/15 dark:text-neutral-200'
+                            }`}
+                          >
+                            {locale === 'ar' ? 'الصورة الأصلية' : 'Original Photo'}
+                          </button>
                         </div>
+
+                        {editedAlreadyUploaded && !useOriginalImage && (
+                          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {locale === 'ar'
+                              ? '✓ تم رفع النسخة المعدلة الشفافة إلى التخزين وجاهزة للحفظ.'
+                              : '✓ Edited transparent PNG uploaded and ready to save.'}
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -1045,6 +1176,19 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Built-in Interactive Crop + Erase/Restore Canvas Editor */}
+      {editorOpen && editorWorkingSrc && (
+        <ProductImageEditorModal
+          isOpen={editorOpen}
+          workingSrc={editorWorkingSrc}
+          originalSrc={editorOriginalSrc}
+          fileNameBase={originalFile?.name || titleEn || titleAr || 'product'}
+          locale={locale}
+          onClose={() => setEditorOpen(false)}
+          onSave={handleEditorSave}
+        />
       )}
     </div>
   );

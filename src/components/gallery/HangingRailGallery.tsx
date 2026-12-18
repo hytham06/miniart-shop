@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -8,7 +8,7 @@ import { ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-rea
 import { useApp } from '@/context/AppContext';
 import { formatJod } from '@/lib/constants';
 import { ArtworkLightbox } from '@/components/gallery/ArtworkLightbox';
-import type { Product, ProductCategory } from '@/types';
+import type { Locale, Product, ProductCategory } from '@/types';
 
 type RailFilter = 'all' | ProductCategory;
 
@@ -17,12 +17,175 @@ function isTransparentCutout(url: string): boolean {
   return clean.endsWith('.png') || clean.startsWith('data:image/png');
 }
 
-export function HangingRailGallery() {
+interface RailArtworkCardProps {
+  item: Product;
+  idx: number;
+  isHovered: boolean;
+  isDimmed: boolean;
+  restRotateY: number;
+  locale: Locale;
+  keychainLabel: string;
+  paintingLabel: string;
+  soldOutLabel: string;
+  onHover: (id: string | null) => void;
+  onSelect: (idx: number) => void;
+}
+
+const RailArtworkCard = React.memo(function RailArtworkCard({
+  item,
+  idx,
+  isHovered,
+  isDimmed,
+  restRotateY,
+  locale,
+  keychainLabel,
+  paintingLabel,
+  soldOutLabel,
+  onHover,
+  onSelect,
+}: RailArtworkCardProps) {
+  const isKeychain = item.category === 'keychain';
+  const isSoldOut = !item.is_available || item.stock_count <= 0;
+  const isPng = isTransparentCutout(item.image_url);
+  const wireHeight = isKeychain ? 68 + (idx % 2) * 16 : 38 + (idx % 2) * 18;
+  const title = locale === 'ar' ? item.title_ar : item.title_en;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.32, delay: Math.min(idx * 0.04, 0.24) }}
+      onMouseEnter={() => onHover(item.id)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(item.id)}
+      onBlur={() => onHover(null)}
+      className="group relative flex shrink-0 snap-center flex-col items-center"
+      style={{ zIndex: isHovered ? 35 : 10 + idx }}
+    >
+      {/* Minimal S-Hook & Thin Steel Drop Wire */}
+      <div className="relative z-20 flex flex-col items-center">
+        <div
+          className={`h-3.5 w-2.5 rounded-full border-[1.5px] transition-colors duration-200 ${
+            isHovered
+              ? 'border-[#121214] dark:border-white'
+              : 'border-neutral-500 dark:border-neutral-500'
+          }`}
+        />
+        <div
+          style={{ height: `${wireHeight}px` }}
+          className="w-px bg-neutral-400/80 dark:bg-neutral-600"
+        />
+        <div
+          className={`-mt-px bg-neutral-400 dark:bg-neutral-500 ${
+            isKeychain ? 'h-2.5 w-2.5 rounded-full' : 'h-2 w-5'
+          }`}
+        />
+      </div>
+
+      {/* Pure Frameless 3D Artwork — GPU-composited transform & opacity */}
+      <motion.button
+        type="button"
+        onClick={() => onSelect(idx)}
+        aria-label={title}
+        animate={{
+          rotateY: isHovered ? 0 : restRotateY,
+          scale: isHovered ? 1.07 : isDimmed ? 0.96 : 1,
+          y: isHovered ? -4 : 0,
+          opacity: isDimmed ? 0.72 : 1,
+        }}
+        whileTap={{ scale: 1.01 }}
+        transition={{
+          type: 'spring',
+          stiffness: 280,
+          damping: 26,
+        }}
+        style={{
+          transformOrigin: 'top center',
+          transformStyle: 'preserve-3d',
+          willChange: 'transform, opacity',
+          backfaceVisibility: 'hidden',
+        }}
+        className={`relative -mt-px cursor-pointer overflow-hidden text-start focus:outline-none focus-visible:ring-1 focus-visible:ring-[#121214] ${
+          isKeychain
+            ? 'h-[205px] w-[172px] rounded-md sm:h-[225px] sm:w-[190px]'
+            : 'h-[245px] w-[215px] rounded-[2px] sm:h-[275px] sm:w-[242px]'
+        } ${
+          isPng
+            ? 'bg-transparent'
+            : 'bg-white shadow-[0_20px_42px_-16px_rgba(0,0,0,0.22)] dark:bg-[#141417] dark:shadow-[0_24px_52px_-14px_rgba(0,0,0,0.82)]'
+        }`}
+      >
+        <Image
+          src={item.image_url}
+          alt={title}
+          fill
+          priority={idx < 2}
+          loading={idx < 3 ? 'eager' : 'lazy'}
+          decoding="async"
+          sizes="(max-width: 640px) 220px, 260px"
+          className={
+            isPng
+              ? 'object-contain p-2 drop-shadow-[0_18px_24px_rgba(0,0,0,0.26)] dark:drop-shadow-[0_20px_30px_rgba(0,0,0,0.82)]'
+              : 'object-cover'
+          }
+        />
+
+        {isSoldOut && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+            <span className="bg-white px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#121214]">
+              {soldOutLabel}
+            </span>
+          </div>
+        )}
+
+        {/* Revealed ONLY on Hover */}
+        <motion.div
+          initial={false}
+          animate={{
+            opacity: isHovered ? 1 : 0,
+            y: isHovered ? 0 : 8,
+          }}
+          transition={{ duration: 0.16 }}
+          style={{ willChange: 'transform, opacity' }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent p-3.5 pt-10 text-white"
+        >
+          <div className="text-[10px] font-medium uppercase tracking-wider text-neutral-300">
+            {isKeychain ? keychainLabel : paintingLabel}
+          </div>
+          <div className="mt-0.5 flex items-baseline justify-between gap-2">
+            <h3 className="truncate text-sm font-bold">{title}</h3>
+            <span className="shrink-0 text-xs font-bold tabular-nums text-white">
+              {formatJod(item.price_jod, locale)}
+            </span>
+          </div>
+        </motion.div>
+      </motion.button>
+
+      {/* Soft Floor Drop Shadow */}
+      <motion.div
+        animate={{
+          scaleX: isHovered ? 1.12 : 0.78,
+          opacity: isHovered ? 0.28 : 0.14,
+        }}
+        transition={{ duration: 0.2 }}
+        style={{ willChange: 'transform, opacity' }}
+        className="mt-5 h-2.5 w-32 rounded-full bg-black blur-md"
+      />
+    </motion.div>
+  );
+});
+
+export const HangingRailGallery = React.memo(function HangingRailGallery() {
   const { locale, t, products, loadingProducts } = useApp();
   const [railFilter, setRailFilter] = useState<RailFilter>('all');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const handleHover = useCallback((id: string | null) => setHoveredId(id), []);
+  const handleSelect = useCallback((idx: number) => setLightboxIndex(idx), []);
+  const handleCloseLightbox = useCallback(() => setLightboxIndex(null), []);
+  const handleNavigateLightbox = useCallback((nextIdx: number) => setLightboxIndex(nextIdx), []);
 
   const railItems = useMemo<Product[]>(() => {
     const featured = products
@@ -145,7 +308,7 @@ export function HangingRailGallery() {
         {/* Hanging Items Track — smooth horizontal touch swipe on mobile */}
         <div
           ref={scrollRef}
-          className="gallery-stage no-scrollbar relative flex touch-pan-x snap-x snap-mandatory items-start gap-5 overflow-x-auto px-6 pb-14 pt-[19px] sm:gap-7 sm:px-14 lg:justify-center lg:gap-5 lg:px-16"
+          className="gallery-stage no-scrollbar smooth-scroll-x relative flex touch-pan-x snap-x snap-mandatory items-start gap-5 overflow-x-auto px-6 pb-14 pt-[19px] sm:gap-7 sm:px-14 lg:justify-center lg:gap-5 lg:px-16"
         >
           {loadingProducts && products.length === 0 ? (
             Array.from({ length: 5 }).map((_, idx) => (
@@ -168,135 +331,22 @@ export function HangingRailGallery() {
               </Link>
             </div>
           ) : (
-            railItems.map((item, idx) => {
-              const isHovered = hoveredId === item.id;
-              const isAnyHovered = hoveredId !== null;
-              const isKeychain = item.category === 'keychain';
-              const isSoldOut = !item.is_available || item.stock_count <= 0;
-              const isPng = isTransparentCutout(item.image_url);
-              const wireHeight = isKeychain ? 68 + (idx % 2) * 16 : 38 + (idx % 2) * 18;
-
-              return (
-                <motion.div
-                  key={item.id}
-                  layout
-                  initial={{ opacity: 0, y: -12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: idx * 0.05 }}
-                  onMouseEnter={() => setHoveredId(item.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  onFocus={() => setHoveredId(item.id)}
-                  onBlur={() => setHoveredId(null)}
-                  className="group relative flex shrink-0 snap-center flex-col items-center"
-                  style={{ zIndex: isHovered ? 35 : 10 + idx }}
-                >
-                  {/* Minimal S-Hook & Thin Steel Drop Wire */}
-                  <div className="relative z-20 flex flex-col items-center">
-                    <div
-                      className={`h-3.5 w-2.5 rounded-full border-[1.5px] transition-colors ${
-                        isHovered
-                          ? 'border-[#121214] dark:border-white'
-                          : 'border-neutral-500 dark:border-neutral-500'
-                      }`}
-                    />
-                    <div
-                      style={{ height: `${wireHeight}px` }}
-                      className="w-px bg-neutral-400/80 dark:bg-neutral-600"
-                    />
-                    <div
-                      className={`-mt-px bg-neutral-400 dark:bg-neutral-500 ${
-                        isKeychain ? 'h-2.5 w-2.5 rounded-full' : 'h-2 w-5'
-                      }`}
-                    />
-                  </div>
-
-                  {/* Pure Frameless 3D Artwork — PNG cutouts float seamlessly on light & dark walls */}
-                  <motion.button
-                    type="button"
-                    onClick={() => setLightboxIndex(idx)}
-                    aria-label={locale === 'ar' ? item.title_ar : item.title_en}
-                    animate={{
-                      rotateY: isHovered ? 0 : restRotateY,
-                      scale: isHovered ? 1.07 : isAnyHovered ? 0.96 : 1,
-                      y: isHovered ? -4 : 0,
-                      opacity: isAnyHovered && !isHovered ? 0.72 : 1,
-                    }}
-                    whileTap={{ scale: 1.01 }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 260,
-                      damping: 24,
-                    }}
-                    style={{
-                      transformOrigin: 'top center',
-                      transformStyle: 'preserve-3d',
-                    }}
-                    className={`relative -mt-px cursor-pointer overflow-hidden text-start focus:outline-none focus-visible:ring-1 focus-visible:ring-[#121214] ${
-                      isKeychain
-                        ? 'h-[205px] w-[172px] rounded-md sm:h-[225px] sm:w-[190px]'
-                        : 'h-[245px] w-[215px] rounded-[2px] sm:h-[275px] sm:w-[242px]'
-                    } ${
-                      isPng
-                        ? 'bg-transparent'
-                        : 'bg-white shadow-[0_20px_42px_-16px_rgba(0,0,0,0.22)] dark:bg-[#141417] dark:shadow-[0_24px_52px_-14px_rgba(0,0,0,0.82)]'
-                    }`}
-                  >
-                    <Image
-                      src={item.image_url}
-                      alt={locale === 'ar' ? item.title_ar : item.title_en}
-                      fill
-                      sizes="(max-width: 640px) 220px, 260px"
-                      className={
-                        isPng
-                          ? 'object-contain p-2 drop-shadow-[0_18px_24px_rgba(0,0,0,0.26)] dark:drop-shadow-[0_20px_30px_rgba(0,0,0,0.82)]'
-                          : 'object-cover'
-                      }
-                    />
-
-                    {isSoldOut && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                        <span className="bg-white px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#121214]">
-                          {t.product.soldOut}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Revealed ONLY on Hover */}
-                    <motion.div
-                      initial={false}
-                      animate={{
-                        opacity: isHovered ? 1 : 0,
-                        y: isHovered ? 0 : 8,
-                      }}
-                      transition={{ duration: 0.18 }}
-                      className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent p-3.5 pt-10 text-white"
-                    >
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-neutral-300">
-                        {isKeychain ? t.product.keychain : t.product.painting}
-                      </div>
-                      <div className="mt-0.5 flex items-baseline justify-between gap-2">
-                        <h3 className="truncate text-sm font-bold">
-                          {locale === 'ar' ? item.title_ar : item.title_en}
-                        </h3>
-                        <span className="shrink-0 text-xs font-bold tabular-nums text-white">
-                          {formatJod(item.price_jod, locale)}
-                        </span>
-                      </div>
-                    </motion.div>
-                  </motion.button>
-
-                  {/* Soft Floor Drop Shadow */}
-                  <motion.div
-                    animate={{
-                      scaleX: isHovered ? 1.12 : 0.78,
-                      opacity: isHovered ? 0.28 : 0.14,
-                    }}
-                    transition={{ duration: 0.25 }}
-                    className="mt-5 h-2.5 w-32 rounded-full bg-black blur-md"
-                  />
-                </motion.div>
-              );
-            })
+            railItems.map((item, idx) => (
+              <RailArtworkCard
+                key={item.id}
+                item={item}
+                idx={idx}
+                isHovered={hoveredId === item.id}
+                isDimmed={hoveredId !== null && hoveredId !== item.id}
+                restRotateY={restRotateY}
+                locale={locale}
+                keychainLabel={t.product.keychain}
+                paintingLabel={t.product.painting}
+                soldOutLabel={t.product.soldOut}
+                onHover={handleHover}
+                onSelect={handleSelect}
+              />
+            ))
           )}
         </div>
 
@@ -323,9 +373,9 @@ export function HangingRailGallery() {
       <ArtworkLightbox
         products={railItems}
         activeIndex={lightboxIndex}
-        onClose={() => setLightboxIndex(null)}
-        onNavigate={(nextIdx) => setLightboxIndex(nextIdx)}
+        onClose={handleCloseLightbox}
+        onNavigate={handleNavigateLightbox}
       />
     </section>
   );
-}
+});

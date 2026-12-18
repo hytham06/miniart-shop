@@ -80,13 +80,29 @@
   transform-style: preserve-3d;
 }
 
-/* Clean hidden scrollbar for mobile 3D rail swipe */
+/* Clean hidden scrollbar & smooth touch inertia for horizontal tracks */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.smooth-scroll-x {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* GPU-accelerated compositing layer for cards & 3D rail items */
+.gpu-card {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.marquee-track {
+  will-change: transform;
 }
 
 .marquee-track:hover {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   BarChart3,
+  ImagePlus,
   Loader2,
   LogOut,
   Package,
@@ -21,6 +22,8 @@ import {
   fetchAllCustomers,
   fetchAllCustomOrders,
   fetchAllOrders,
+  fetchFeedbackItems,
+  fetchGiftBundles,
   fetchProducts,
   fetchPromoCodes,
   verifyAdminSession,
@@ -28,21 +31,31 @@ import {
 import { ProductManager } from '@/components/admin/ProductManager';
 import { OrdersManager } from '@/components/admin/OrdersManager';
 import { CustomersManager } from '@/components/admin/CustomersManager';
+import { ReviewsManager } from '@/components/admin/ReviewsManager';
 import { StorefrontToolsManager } from '@/components/admin/StorefrontToolsManager';
 import { SiteSettingsForm } from '@/components/admin/SiteSettingsForm';
-import type { CustomerProfile, CustomOrder, Order, Product, PromoCode } from '@/types';
+import type {
+  CustomerProfile,
+  CustomOrder,
+  FeedbackItem,
+  GiftBundle,
+  Order,
+  Product,
+  PromoCode,
+} from '@/types';
 
 type AdminTab =
   | 'overview'
   | 'products'
   | 'orders'
   | 'custom'
+  | 'reviews'
   | 'tools'
   | 'customers'
   | 'settings';
 
 export default function AdminPage() {
-  const { locale, t, bundles, feedbackItems, refreshStoreData, showToast } = useApp();
+  const { locale, t, refreshStoreData, showToast } = useApp();
   const router = useRouter();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -55,30 +68,48 @@ export default function AdminPage() {
   const [customOrders, setCustomOrders] = useState<CustomOrder[]>([]);
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [promos, setPromos] = useState<PromoCode[]>([]);
+  const [adminBundles, setAdminBundles] = useState<GiftBundle[]>([]);
+  const [adminReviews, setAdminReviews] = useState<FeedbackItem[]>([]);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
 
   const loadDashboardData = useCallback(async () => {
     setLoadingAdminData(true);
     try {
-      const [dbProducts, stdOrders, custOrders, customerRows, promoRows] = await Promise.all([
+      const results = await Promise.allSettled([
         fetchProducts({ fallbackWhenEmpty: false }),
         fetchAllOrders(),
         fetchAllCustomOrders(),
         fetchAllCustomers(),
         fetchPromoCodes(),
-        refreshStoreData(),
+        fetchGiftBundles(),
+        fetchFeedbackItems(),
       ]);
-      setAdminProducts(dbProducts);
-      setOrders(stdOrders);
-      setCustomOrders(custOrders);
-      setCustomers(customerRows);
-      setPromos(promoRows);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to load admin data', 'error');
+
+      const [prodRes, ordRes, custOrdRes, custRes, promoRes, bundleRes, revRes] = results;
+
+      if (prodRes.status === 'fulfilled') setAdminProducts(prodRes.value);
+      if (ordRes.status === 'fulfilled') setOrders(ordRes.value);
+      if (custOrdRes.status === 'fulfilled') setCustomOrders(custOrdRes.value);
+      if (custRes.status === 'fulfilled') setCustomers(custRes.value);
+      if (promoRes.status === 'fulfilled') setPromos(promoRes.value);
+      if (bundleRes.status === 'fulfilled') setAdminBundles(bundleRes.value);
+      if (revRes.status === 'fulfilled') setAdminReviews(revRes.value);
+
+      const firstErr = results.find((r) => r.status === 'rejected') as
+        | PromiseRejectedResult
+        | undefined;
+      if (firstErr) {
+        showToast(
+          firstErr.reason instanceof Error
+            ? firstErr.reason.message
+            : 'Some admin data could not be loaded',
+          'error'
+        );
+      }
     } finally {
       setLoadingAdminData(false);
     }
-  }, [refreshStoreData, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
     let active = true;
@@ -167,9 +198,16 @@ export default function AdminPage() {
       alertCount: analytics.reviewingCustomCount,
     },
     {
+      id: 'reviews',
+      label: locale === 'ar' ? 'آراء العملاء' : 'Reviews',
+      icon: ImagePlus,
+      badge: adminReviews.length,
+    },
+    {
       id: 'tools',
-      label: locale === 'ar' ? 'الخصومات والباقات والمعرض' : 'Promos, Bundles & Feedback',
+      label: locale === 'ar' ? 'الخصومات والباقات' : 'Promos & Bundles',
       icon: Tag,
+      badge: promos.length + adminBundles.length,
     },
     { id: 'customers', label: t.admin.tabCustomers, icon: Users, badge: customers.length },
     { id: 'overview', label: t.admin.tabOverview, icon: BarChart3 },
@@ -305,12 +343,19 @@ export default function AdminPage() {
             customOrders={customOrders}
             onRefresh={loadDashboardData}
           />
+        ) : activeTab === 'reviews' ? (
+          <ReviewsManager
+            items={adminReviews}
+            onItemsChange={setAdminReviews}
+            onSyncStore={refreshStoreData}
+          />
         ) : activeTab === 'tools' ? (
           <StorefrontToolsManager
             promos={promos}
-            bundles={bundles}
-            feedbackItems={feedbackItems}
-            onRefresh={loadDashboardData}
+            bundles={adminBundles}
+            onPromosChange={setPromos}
+            onBundlesChange={setAdminBundles}
+            onSyncStore={refreshStoreData}
           />
         ) : activeTab === 'customers' ? (
           <CustomersManager

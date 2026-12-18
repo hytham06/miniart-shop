@@ -1,13 +1,114 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Search, ShoppingBag } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { formatJod } from '@/lib/constants';
 import { ArtworkLightbox } from '@/components/gallery/ArtworkLightbox';
-import type { ProductCategory } from '@/types';
+import type { Locale, Product, ProductCategory } from '@/types';
+
+interface CatalogProductCardProps {
+  product: Product;
+  idx: number;
+  locale: Locale;
+  addToCartLabel: string;
+  madeToOrderLabel: string;
+  onOpen: (idx: number) => void;
+  onAdd: (product: Product) => void;
+}
+
+const CatalogProductCard = React.memo(function CatalogProductCard({
+  product,
+  idx,
+  locale,
+  addToCartLabel,
+  madeToOrderLabel,
+  onOpen,
+  onAdd,
+}: CatalogProductCardProps) {
+  const isInStock = product.is_available && product.stock_count > 0;
+  const isLastPiece = isInStock && product.stock_count === 1;
+  const title = locale === 'ar' ? product.title_ar : product.title_en;
+  const isPng =
+    product.image_url.split('?')[0].toLowerCase().endsWith('.png') ||
+    product.image_url.startsWith('data:image/png');
+
+  return (
+    <article className="gpu-card group flex flex-col">
+      <div
+        onClick={() => onOpen(idx)}
+        className={`relative aspect-square cursor-pointer overflow-hidden rounded-sm ${
+          isPng ? 'bg-[#efefea] dark:bg-[#17171b]' : 'bg-white dark:bg-[#141417]'
+        }`}
+      >
+        <Image
+          src={product.image_url}
+          alt={title}
+          fill
+          loading="lazy"
+          decoding="async"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          className={`transition-transform duration-500 will-change-transform group-hover:scale-[1.03] ${
+            isPng
+              ? 'object-contain p-5 drop-shadow-[0_14px_22px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_18px_28px_rgba(0,0,0,0.7)]'
+              : 'object-cover'
+          }`}
+        />
+
+        {isInStock && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAdd(product);
+            }}
+            className="absolute inset-x-3 bottom-3 flex min-h-[44px] items-center justify-center gap-1.5 rounded-sm bg-[#121214]/92 py-2.5 text-xs font-bold text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 will-change-[opacity] hover:bg-[#121214] group-hover:opacity-100 dark:bg-white/95 dark:text-[#121214]"
+          >
+            <ShoppingBag className="h-3.5 w-3.5" />
+            <span>{addToCartLabel}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Minimal Caption Row + Smart Readiness / Stock Line */}
+      <div className="mt-3 flex items-baseline justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onOpen(idx)}
+          className="text-start text-sm font-bold text-[#121214] transition-opacity hover:opacity-70 dark:text-white"
+        >
+          {title}
+        </button>
+        <span className="shrink-0 text-sm font-bold tabular-nums text-[#121214] dark:text-neutral-200">
+          {formatJod(product.price_jod, locale)}
+        </span>
+      </div>
+
+      <div className="mt-1 text-[11px] font-medium">
+        {!isInStock ? (
+          <Link
+            href={`/custom?ref=${encodeURIComponent(title)}`}
+            className="text-neutral-500 underline hover:text-[#121214] dark:text-neutral-400 dark:hover:text-white"
+          >
+            {locale === 'ar' ? 'نفدت — يمكن طلبها مجدداً' : 'Sold Out — Order Custom'}
+          </Link>
+        ) : isLastPiece ? (
+          <span className="font-bold text-amber-700 dark:text-amber-400">
+            {locale === 'ar' ? 'آخر قطعة' : 'Last Piece'}
+          </span>
+        ) : product.ready_status === 'ready_now' ? (
+          <span className="text-neutral-500 dark:text-neutral-400">
+            {locale === 'ar' ? 'تسليم فوري' : 'Ready to Ship'}
+          </span>
+        ) : (
+          <span className="text-neutral-500 dark:text-neutral-400">{madeToOrderLabel}</span>
+        )}
+      </div>
+    </article>
+  );
+});
 
 interface CatalogGridProps {
   initialCategory?: 'all' | ProductCategory;
@@ -16,7 +117,7 @@ interface CatalogGridProps {
   limit?: number;
 }
 
-export function CatalogGrid({
+export const CatalogGrid = React.memo(function CatalogGrid({
   initialCategory = 'all',
   initialProductSlug,
   compact = false,
@@ -29,6 +130,10 @@ export function CatalogGrid({
   const [maxPrice, setMaxPrice] = useState<number>(60);
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  const handleOpenLightbox = useCallback((idx: number) => setLightboxIdx(idx), []);
+  const handleCloseLightbox = useCallback(() => setLightboxIdx(null), []);
+  const handleNavigateLightbox = useCallback((nextIdx: number) => setLightboxIdx(nextIdx), []);
 
   useEffect(() => {
     setCategory(initialCategory);
@@ -204,101 +309,27 @@ export function CatalogGrid({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((product, idx) => {
-            const isInStock = product.is_available && product.stock_count > 0;
-            const isLastPiece = isInStock && product.stock_count === 1;
-            const title = locale === 'ar' ? product.title_ar : product.title_en;
-            const isPng =
-              product.image_url.split('?')[0].toLowerCase().endsWith('.png') ||
-              product.image_url.startsWith('data:image/png');
-
-            return (
-              <article key={product.id} className="group flex flex-col">
-                <div
-                  onClick={() => setLightboxIdx(idx)}
-                  className={`relative aspect-square cursor-pointer overflow-hidden rounded-sm ${
-                    isPng
-                      ? 'bg-[#efefea] dark:bg-[#17171b]'
-                      : 'bg-white dark:bg-[#141417]'
-                  }`}
-                >
-                  <Image
-                    src={product.image_url}
-                    alt={title}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className={`transition-transform duration-500 group-hover:scale-[1.03] ${
-                      isPng
-                        ? 'object-contain p-5 drop-shadow-[0_14px_22px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_18px_28px_rgba(0,0,0,0.7)]'
-                        : 'object-cover'
-                    }`}
-                  />
-
-                  {isInStock && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addToCart(product);
-                      }}
-                      className="absolute inset-x-3 bottom-3 flex min-h-[44px] items-center justify-center gap-1.5 rounded-sm bg-[#121214]/92 py-2.5 text-xs font-bold text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 hover:bg-[#121214] group-hover:opacity-100 dark:bg-white/95 dark:text-[#121214]"
-                    >
-                      <ShoppingBag className="h-3.5 w-3.5" />
-                      <span>{t.product.addToCart}</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Minimal Caption Row + Smart Readiness / Stock Line */}
-                <div className="mt-3 flex items-baseline justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setLightboxIdx(idx)}
-                    className="text-start text-sm font-bold text-[#121214] transition-opacity hover:opacity-70 dark:text-white"
-                  >
-                    {title}
-                  </button>
-                  <span className="shrink-0 text-sm font-bold tabular-nums text-[#121214] dark:text-neutral-200">
-                    {formatJod(product.price_jod, locale)}
-                  </span>
-                </div>
-
-                <div className="mt-1 text-[11px] font-medium">
-                  {!isInStock ? (
-                    <Link
-                      href={`/custom?ref=${encodeURIComponent(title)}`}
-                      className="text-neutral-500 underline hover:text-[#121214] dark:text-neutral-400 dark:hover:text-white"
-                    >
-                      {locale === 'ar'
-                        ? 'نفدت — يمكن طلبها مجدداً'
-                        : 'Sold Out — Order Custom'}
-                    </Link>
-                  ) : isLastPiece ? (
-                    <span className="font-bold text-amber-700 dark:text-amber-400">
-                      {locale === 'ar' ? 'آخر قطعة' : 'Last Piece'}
-                    </span>
-                  ) : product.ready_status === 'ready_now' ? (
-                    <span className="text-neutral-500 dark:text-neutral-400">
-                      {locale === 'ar' ? 'تسليم فوري' : 'Ready to Ship'}
-                    </span>
-                  ) : (
-                    <span className="text-neutral-500 dark:text-neutral-400">
-                      {t.product.madeToOrder}
-                    </span>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+          {filtered.map((product, idx) => (
+            <CatalogProductCard
+              key={product.id}
+              product={product}
+              idx={idx}
+              locale={locale}
+              addToCartLabel={t.product.addToCart}
+              madeToOrderLabel={t.product.madeToOrder}
+              onOpen={handleOpenLightbox}
+              onAdd={addToCart}
+            />
+          ))}
         </div>
       )}
 
       <ArtworkLightbox
         products={filtered}
         activeIndex={lightboxIdx}
-        onClose={() => setLightboxIdx(null)}
-        onNavigate={(nextIdx) => setLightboxIdx(nextIdx)}
+        onClose={handleCloseLightbox}
+        onNavigate={handleNavigateLightbox}
       />
     </div>
   );
-}
+});

@@ -1,9 +1,9 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_SITE_SETTINGS } from '@/lib/constants';
 import { getDictionary, type Translations } from '@/lib/i18n';
-import { SEED_FEEDBACK_ITEMS, SEED_GIFT_BUNDLES, SEED_PRODUCTS } from '@/lib/seed-data';
+import { SEED_PRODUCTS } from '@/lib/seed-data';
 import {
   fetchFeedbackItems,
   fetchGiftBundles,
@@ -70,9 +70,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('ar');
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
-  const [bundles, setBundles] = useState<GiftBundle[]>(SEED_GIFT_BUNDLES);
-  const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>(SEED_FEEDBACK_ITEMS);
+  const [bundles, setBundles] = useState<GiftBundle[]>([]);
+  const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState<boolean>(true);
+  const inFlightRefreshRef = useRef<Promise<void> | null>(null);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState<boolean>(false);
@@ -156,23 +157,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [cart, hydrated]);
 
   const refreshStoreData = useCallback(async () => {
-    setLoadingProducts(true);
-    try {
-      const [prods, siteSettings, bundleRows, feedbackRows] = await Promise.all([
-        fetchProducts(),
-        fetchSiteSettings(),
-        fetchGiftBundles(),
-        fetchFeedbackItems(),
-      ]);
-      setProducts(prods);
-      setSettings(siteSettings);
-      setBundles(bundleRows);
-      setFeedbackItems(feedbackRows);
-    } catch {
-      // Keep fallback seed data if network error occurs
-    } finally {
-      setLoadingProducts(false);
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current;
     }
+
+    const task = (async () => {
+      setLoadingProducts(true);
+      try {
+        const [prodsRes, settingsRes, bundlesRes, feedbackRes] = await Promise.allSettled([
+          fetchProducts(),
+          fetchSiteSettings(),
+          fetchGiftBundles(),
+          fetchFeedbackItems(),
+        ]);
+        if (prodsRes.status === 'fulfilled') setProducts(prodsRes.value);
+        if (settingsRes.status === 'fulfilled') setSettings(settingsRes.value);
+        if (bundlesRes.status === 'fulfilled') setBundles(bundlesRes.value);
+        if (feedbackRes.status === 'fulfilled') setFeedbackItems(feedbackRes.value);
+      } finally {
+        setLoadingProducts(false);
+        inFlightRefreshRef.current = null;
+      }
+    })();
+
+    inFlightRefreshRef.current = task;
+    return task;
   }, []);
 
   useEffect(() => {

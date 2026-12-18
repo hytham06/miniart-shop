@@ -11,7 +11,6 @@ import {
 import {
   SEED_CUSTOMERS,
   SEED_CUSTOM_ORDERS,
-  SEED_FEEDBACK_ITEMS,
   SEED_GIFT_BUNDLES,
   SEED_ORDERS,
   SEED_PRODUCTS,
@@ -50,6 +49,7 @@ export type StorageBucketName = 'products' | 'receipts' | 'feedback' | 'custom-r
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function normalizeCategory(raw: string): ProductCategory {
   return raw === 'keychain' ? 'keychain' : 'ready_painting';
@@ -1011,9 +1011,10 @@ export async function fetchPromoCodes(): Promise<PromoCode[]> {
       .from('promo_codes')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data) {
-      return data.map((r) => ({ ...r, discount_percent: Number(r.discount_percent) })) as PromoCode[];
+    if (error) {
+      throw new Error(`Promo codes: ${error.message}`);
     }
+    return (data || []).map((r) => ({ ...r, discount_percent: Number(r.discount_percent) })) as PromoCode[];
   }
   return readLocal<PromoCode[]>(LS_KEYS.promoCodes, SEED_PROMO_CODES);
 }
@@ -1079,8 +1080,18 @@ export async function createPromoCode(input: {
 export async function togglePromoCode(id: string, is_active: boolean): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   if (supabase) {
-    const { error } = await supabase.from('promo_codes').update({ is_active }).eq('id', id);
+    if (!UUID_REGEX.test(id)) {
+      throw new Error('هذا الكود تجريبي محلي وليس محفوظاً في قاعدة البيانات.');
+    }
+    const { data, error } = await supabase
+      .from('promo_codes')
+      .update({ is_active })
+      .eq('id', id)
+      .select('id');
     if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error('لم يتم تحديث الكود — تحقق من صلاحيات الإدارة (RLS) في Supabase.');
+    }
     return;
   }
   const existing = readLocal<PromoCode[]>(LS_KEYS.promoCodes, SEED_PROMO_CODES);
@@ -1093,8 +1104,18 @@ export async function togglePromoCode(id: string, is_active: boolean): Promise<v
 export async function deletePromoCode(id: string): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   if (supabase) {
-    const { error } = await supabase.from('promo_codes').delete().eq('id', id);
+    if (!UUID_REGEX.test(id)) {
+      return;
+    }
+    const { data, error } = await supabase
+      .from('promo_codes')
+      .delete()
+      .eq('id', id)
+      .select('id');
     if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error('لم يتم حذف كود الخصم — تحقق من صلاحيات الحذف (RLS / GRANT DELETE) في Supabase.');
+    }
     return;
   }
   const existing = readLocal<PromoCode[]>(LS_KEYS.promoCodes, SEED_PROMO_CODES);
@@ -1114,16 +1135,14 @@ export async function fetchGiftBundles(): Promise<GiftBundle[]> {
       .from('gift_bundles')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data && data.length > 0) {
-      return data.map((b) => ({
-        ...b,
-        original_price_jod: Number(b.original_price_jod),
-        bundle_price_jod: Number(b.bundle_price_jod),
-      })) as GiftBundle[];
+    if (error) {
+      throw new Error(`Gift bundles: ${error.message}`);
     }
-    if (!error && data && data.length === 0) {
-      return SEED_GIFT_BUNDLES;
-    }
+    return (data || []).map((b) => ({
+      ...b,
+      original_price_jod: Number(b.original_price_jod),
+      bundle_price_jod: Number(b.bundle_price_jod),
+    })) as GiftBundle[];
   }
   return readLocal<GiftBundle[]>(LS_KEYS.bundles, SEED_GIFT_BUNDLES);
 }
@@ -1146,7 +1165,7 @@ export async function upsertGiftBundle(
 
   const supabase = getSupabaseBrowserClient();
   if (supabase) {
-    if (input.id) {
+    if (input.id && UUID_REGEX.test(input.id)) {
       const { data, error } = await supabase
         .from('gift_bundles')
         .update(payload)
@@ -1188,11 +1207,24 @@ export async function upsertGiftBundle(
   return created;
 }
 
-export async function deleteGiftBundle(id: string): Promise<void> {
+export async function deleteGiftBundle(id: string, imageUrl?: string): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   if (supabase) {
-    const { error } = await supabase.from('gift_bundles').delete().eq('id', id);
+    if (!UUID_REGEX.test(id)) {
+      return;
+    }
+    const { data, error } = await supabase
+      .from('gift_bundles')
+      .delete()
+      .eq('id', id)
+      .select('id');
     if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error('لم يتم حذف الباقة — تحقق من صلاحيات الحذف (RLS / GRANT DELETE) في Supabase.');
+    }
+    if (imageUrl) {
+      await removeImageFromStorage(imageUrl, 'products').catch(() => {});
+    }
     return;
   }
   const existing = readLocal<GiftBundle[]>(LS_KEYS.bundles, SEED_GIFT_BUNDLES);
@@ -1203,7 +1235,7 @@ export async function deleteGiftBundle(id: string): Promise<void> {
 }
 
 // -----------------------------------------------------------------------------
-// Customer Feedback & Bazaars Gallery
+// Customer Feedback & Bazaars Gallery (Real Supabase Rows Only — No Demo Fallback)
 // -----------------------------------------------------------------------------
 export async function fetchFeedbackItems(): Promise<FeedbackItem[]> {
   const supabase = getSupabaseBrowserClient();
@@ -1212,14 +1244,12 @@ export async function fetchFeedbackItems(): Promise<FeedbackItem[]> {
       .from('feedback_images')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data && data.length > 0) {
-      return data as FeedbackItem[];
+    if (error) {
+      throw new Error(`Feedback: ${error.message}`);
     }
-    if (!error && data && data.length === 0) {
-      return SEED_FEEDBACK_ITEMS;
-    }
+    return (data || []) as FeedbackItem[];
   }
-  return readLocal<FeedbackItem[]>(LS_KEYS.feedback, SEED_FEEDBACK_ITEMS);
+  return readLocal<FeedbackItem[]>(LS_KEYS.feedback, []);
 }
 
 export async function createFeedbackItem(
@@ -1243,7 +1273,7 @@ export async function createFeedbackItem(
     return data as FeedbackItem;
   }
 
-  const existing = readLocal<FeedbackItem[]>(LS_KEYS.feedback, SEED_FEEDBACK_ITEMS);
+  const existing = readLocal<FeedbackItem[]>(LS_KEYS.feedback, []);
   const created: FeedbackItem = {
     ...payload,
     id: `fb-${Date.now()}`,
@@ -1256,14 +1286,24 @@ export async function createFeedbackItem(
 export async function deleteFeedbackItem(item: FeedbackItem): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   if (supabase) {
-    const { error } = await supabase.from('feedback_images').delete().eq('id', item.id);
+    if (!UUID_REGEX.test(item.id)) {
+      return;
+    }
+    const { data, error } = await supabase
+      .from('feedback_images')
+      .delete()
+      .eq('id', item.id)
+      .select('id');
     if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error('لم يتم حذف العنصر — تحقق من صلاحيات الحذف (RLS / GRANT DELETE) في Supabase.');
+    }
     if (item.image_url) {
       await removeImageFromStorage(item.image_url, 'feedback').catch(() => {});
     }
     return;
   }
-  const existing = readLocal<FeedbackItem[]>(LS_KEYS.feedback, SEED_FEEDBACK_ITEMS);
+  const existing = readLocal<FeedbackItem[]>(LS_KEYS.feedback, []);
   writeLocal(
     LS_KEYS.feedback,
     existing.filter((f) => f.id !== item.id)

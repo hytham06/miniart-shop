@@ -1,14 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Image from 'next/image';
 import { Gift, ShoppingBag } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { formatJod } from '@/lib/constants';
 
-export function GiftBundlesSection() {
+export const GiftBundlesSection = React.memo(function GiftBundlesSection() {
   const { locale, bundles, addBundleToCart } = useApp();
-  const activeBundles = bundles.filter((b) => b.is_active);
+  const activeBundles = useMemo(() => bundles.filter((b) => b.is_active), [bundles]);
 
   if (activeBundles.length === 0) return null;
 
@@ -40,15 +40,17 @@ export function GiftBundlesSection() {
           return (
             <div
               key={bundle.id}
-              className="grid grid-cols-1 border border-black/12 bg-white dark:border-white/12 dark:bg-[#141417] sm:grid-cols-12"
+              className="gpu-card grid grid-cols-1 border border-black/12 bg-white dark:border-white/12 dark:bg-[#141417] sm:grid-cols-12"
             >
-              <div className="relative aspect-square bg-neutral-100 dark:bg-neutral-900 sm:col-span-5 sm:aspect-auto">
+              <div className="relative aspect-square overflow-hidden bg-neutral-100 dark:bg-neutral-900 sm:col-span-5 sm:aspect-auto">
                 <Image
                   src={bundle.image_url}
                   alt={locale === 'ar' ? bundle.title_ar : bundle.title_en}
                   fill
+                  loading="lazy"
+                  decoding="async"
                   sizes="(max-width: 640px) 100vw, 240px"
-                  className="object-cover"
+                  className="object-cover transition-transform duration-500 will-change-transform hover:scale-[1.03]"
                 />
               </div>
 
@@ -87,7 +89,7 @@ export function GiftBundlesSection() {
                   <button
                     type="button"
                     onClick={() => addBundleToCart(bundle)}
-                    className="inline-flex items-center gap-1.5 rounded-sm bg-[#121214] px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-[#121214]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm bg-[#121214] px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-[#121214]"
                   >
                     <ShoppingBag className="h-3.5 w-3.5" />
                     <span>{locale === 'ar' ? 'أضف الباقة' : 'Add Bundle'}</span>
@@ -100,4 +102,4 @@ export function GiftBundlesSection() {
       </div>
     </section>
   );
-}
+});

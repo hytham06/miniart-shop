@@ -111,8 +111,8 @@ export default function HomePage() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
               {locale === 'ar'
-                ? 'اختر المقاس وأرفق صورة مرجعية إذا وجدت — تسليم مجاني داخل جامعة اليرموك أو توصيل بـ 2 د.أ لكل الأردن.'
-                : 'Pick your canvas size and attach a reference image — free Yarmouk University pickup or 2 JOD delivery across Jordan.'}
+                ? 'اختر نوع الرسم وأرفق صورة مرجعية إذا وجدت — تسليم مجاني داخل جامعة اليرموك أو توصيل بـ 2 د.أ لكل الأردن.'
+                : 'Pick your artwork style and attach a reference image — free Yarmouk University pickup or 2 JOD delivery across Jordan.'}
             </p>
           </div>
 

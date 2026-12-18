@@ -461,7 +461,7 @@ grant usage on schema public to anon, authenticated;
 
 grant select on public.products, public.site_settings, public.gift_bundles, public.feedback_images, public.promo_codes to anon, authenticated;
 grant insert on public.orders, public.custom_orders to anon, authenticated;
-grant all on public.products, public.orders, public.custom_orders, public.customers, public.site_settings, public.admin_users, public.promo_codes, public.gift_bundles, public.feedback_images to authenticated;
+grant select, insert, update, delete on public.products, public.orders, public.custom_orders, public.customers, public.site_settings, public.admin_users, public.promo_codes, public.gift_bundles, public.feedback_images to authenticated;
 
 alter table public.admin_users enable row level security;
 alter table public.products enable row level security;
@@ -480,10 +480,24 @@ create policy "Public can validate active promo codes"
   using (is_active = true or public.is_admin());
 
 drop policy if exists "Admins manage promo codes" on public.promo_codes;
-create policy "Admins manage promo codes"
-  on public.promo_codes for all
+drop policy if exists "Admins insert promo codes" on public.promo_codes;
+create policy "Admins insert promo codes"
+  on public.promo_codes for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins update promo codes" on public.promo_codes;
+create policy "Admins update promo codes"
+  on public.promo_codes for update
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+drop policy if exists "Admins delete promo codes" on public.promo_codes;
+create policy "Admins delete promo codes"
+  on public.promo_codes for delete
+  to authenticated
+  using (public.is_admin());
 
 -- gift_bundles
 drop policy if exists "Public can view gift bundles" on public.gift_bundles;
@@ -492,10 +506,24 @@ create policy "Public can view gift bundles"
   using (true);
 
 drop policy if exists "Admins manage gift bundles" on public.gift_bundles;
-create policy "Admins manage gift bundles"
-  on public.gift_bundles for all
+drop policy if exists "Admins insert gift bundles" on public.gift_bundles;
+create policy "Admins insert gift bundles"
+  on public.gift_bundles for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins update gift bundles" on public.gift_bundles;
+create policy "Admins update gift bundles"
+  on public.gift_bundles for update
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+drop policy if exists "Admins delete gift bundles" on public.gift_bundles;
+create policy "Admins delete gift bundles"
+  on public.gift_bundles for delete
+  to authenticated
+  using (public.is_admin());
 
 -- feedback_images
 drop policy if exists "Public can view feedback images" on public.feedback_images;
@@ -504,10 +532,24 @@ create policy "Public can view feedback images"
   using (true);
 
 drop policy if exists "Admins manage feedback images" on public.feedback_images;
-create policy "Admins manage feedback images"
-  on public.feedback_images for all
+drop policy if exists "Admins insert feedback images" on public.feedback_images;
+create policy "Admins insert feedback images"
+  on public.feedback_images for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins update feedback images" on public.feedback_images;
+create policy "Admins update feedback images"
+  on public.feedback_images for update
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+drop policy if exists "Admins delete feedback images" on public.feedback_images;
+create policy "Admins delete feedback images"
+  on public.feedback_images for delete
+  to authenticated
+  using (public.is_admin());
 
 -- admin_users
 drop policy if exists "Admins can view admin list" on public.admin_users;

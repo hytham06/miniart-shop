@@ -43,7 +43,12 @@ import type { DeliveryOption, GovernorateId, Order, PaymentMethod, PromoCode } f
 
 type DrawerView = 'bag' | 'checkout' | 'confirmed';
 
-export function CartDrawer() {
+export const CartDrawer = React.memo(function CartDrawer() {
+  const { cartOpen } = useApp();
+  return <AnimatePresence>{cartOpen ? <CartDrawerContent key="cart-drawer" /> : null}</AnimatePresence>;
+});
+
+function CartDrawerContent() {
   const {
     locale,
     t,
@@ -347,27 +352,27 @@ export function CartDrawer() {
   const slideOffset = locale === 'ar' ? '-100%' : '100%';
 
   return (
-    <AnimatePresence>
-      {cartOpen && (
-        <motion.div
-          key="cart-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={closeDrawer}
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.cart.title}
-        >
-          <motion.aside
-            initial={{ x: slideOffset }}
-            animate={{ x: 0 }}
-            exit={{ x: slideOffset }}
-            transition={{ duration: 0.24 }}
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-md flex-col border-s border-black/15 bg-[#f7f7f5] shadow-2xl dark:border-white/15 dark:bg-[#0f0f12]"
-          >
+    <motion.div
+      key="cart-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
+      onClick={closeDrawer}
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.cart.title}
+    >
+      <motion.aside
+        initial={{ x: slideOffset }}
+        animate={{ x: 0 }}
+        exit={{ x: slideOffset }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        style={{ willChange: 'transform' }}
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-md flex-col border-s border-black/15 bg-[#f7f7f5] shadow-2xl dark:border-white/15 dark:bg-[#0f0f12]"
+      >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-black/10 px-5 py-4 dark:border-white/10">
               <div className="flex items-center gap-2">
@@ -532,6 +537,8 @@ export function CartDrawer() {
                           src={item.image_url}
                           alt={locale === 'ar' ? item.title_ar : item.title_en}
                           fill
+                          loading="lazy"
+                          decoding="async"
                           sizes="80px"
                           className="object-cover"
                         />
@@ -1052,7 +1059,5 @@ export function CartDrawer() {
             )}
           </motion.aside>
         </motion.div>
-      )}
-    </AnimatePresence>
   );
 }

@@ -5,9 +5,10 @@ import Image from 'next/image';
 import { Instagram } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
-export function FeedbackBazaarsSection() {
+export const FeedbackBazaarsSection = React.memo(function FeedbackBazaarsSection() {
   const { locale, feedbackItems, settings } = useApp();
 
+  // Only render publicly when real Supabase reviews/bazaar items exist
   if (feedbackItems.length === 0) return null;
 
   return (
@@ -35,38 +36,45 @@ export function FeedbackBazaarsSection() {
         </a>
       </div>
 
-      <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-4 lg:overflow-visible">
-        {feedbackItems.map((item) => (
-          <figure
-            key={item.id}
-            className="w-[260px] shrink-0 snap-start border border-black/10 bg-white dark:border-white/10 dark:bg-[#141417] lg:w-auto"
-          >
-            <div className="relative aspect-square overflow-hidden bg-neutral-100 dark:bg-neutral-900">
-              <Image
-                src={item.image_url}
-                alt={locale === 'ar' ? item.caption_ar : item.caption_en}
-                fill
-                sizes="(max-width: 1024px) 260px, 25vw"
-                className="object-cover"
-              />
-            </div>
-            <figcaption className="p-3.5">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-                {item.kind === 'bazaar'
-                  ? locale === 'ar'
-                    ? 'بازار'
-                    : 'Bazaar'
-                  : locale === 'ar'
-                    ? 'رأي عميل'
-                    : 'Feedback'}
-              </span>
-              <p className="mt-1 text-xs leading-relaxed text-[#121214] dark:text-neutral-200">
-                {locale === 'ar' ? item.caption_ar : item.caption_en}
-              </p>
-            </figcaption>
-          </figure>
-        ))}
+      <div className="no-scrollbar smooth-scroll-x flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-4 lg:overflow-visible">
+        {feedbackItems.map((item) => {
+          const caption = (locale === 'ar' ? item.caption_ar : item.caption_en).trim();
+          return (
+            <figure
+              key={item.id}
+              className="gpu-card w-[260px] shrink-0 snap-start border border-black/10 bg-white dark:border-white/10 dark:bg-[#141417] lg:w-auto"
+            >
+              <div className="relative aspect-square overflow-hidden bg-neutral-100 dark:bg-neutral-900">
+                <Image
+                  src={item.image_url}
+                  alt={caption || (locale === 'ar' ? 'رأي عميل' : 'Customer review')}
+                  fill
+                  loading="lazy"
+                  decoding="async"
+                  sizes="(max-width: 1024px) 260px, 25vw"
+                  className="object-cover transition-transform duration-500 will-change-transform hover:scale-[1.03]"
+                />
+              </div>
+              <figcaption className="p-3.5">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                  {item.kind === 'bazaar'
+                    ? locale === 'ar'
+                      ? 'بازار'
+                      : 'Bazaar'
+                    : locale === 'ar'
+                      ? 'رأي عميل'
+                      : 'Feedback'}
+                </span>
+                {caption && (
+                  <p className="mt-1 text-xs leading-relaxed text-[#121214] dark:text-neutral-200">
+                    {caption}
+                  </p>
+                )}
+              </figcaption>
+            </figure>
+          );
+        })}
       </div>
     </section>
   );
-}
+});

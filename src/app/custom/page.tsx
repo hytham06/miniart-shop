@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import {
-  ARTWORK_TYPE_PRICES,
   CLIQ_NUMBER_DEFAULT,
   formatJod,
   getGovernorateLabel,
@@ -58,8 +57,6 @@ function CustomOrderContent() {
   const [deliveryOption, setDeliveryOption] = useState<DeliveryOption>('yarmouk_university');
   const [governorate, setGovernorate] = useState<GovernorateId>('irbid');
   const [address, setAddress] = useState('');
-  const [pickupGate, setPickupGate] = useState('');
-  const [pickupTime, setPickupTime] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [returningBanner, setReturningBanner] = useState(false);
 
@@ -94,7 +91,6 @@ function CustomOrderContent() {
           setGovernorate(profile.default_governorate as GovernorateId);
         }
         if (profile.default_address) setAddress((prev) => prev || profile.default_address);
-        if (profile.default_pickup_gate) setPickupGate((prev) => prev || profile.default_pickup_gate);
         setReturningBanner(true);
       }
     });
@@ -112,18 +108,14 @@ function CustomOrderContent() {
             setGovernorate(profile.default_governorate as GovernorateId);
           }
           if (profile.default_address) setAddress((prev) => prev || profile.default_address);
-          if (profile.default_pickup_gate) {
-            setPickupGate((prev) => prev || profile.default_pickup_gate);
-          }
           setReturningBanner(true);
         }
       });
     }
   };
 
-  const artworkBasePrice = ARTWORK_TYPE_PRICES[artworkType];
+  const priceRangeLabel = locale === 'ar' ? '2 - 5 د.أ' : '2 - 5 JOD';
   const deliveryFee = deliveryOption === 'yarmouk_university' ? 0 : flatFee;
-  const totalJod = artworkBasePrice + deliveryFee;
 
   const selectedTypeLabel =
     artworkType === 'cartoon'
@@ -167,9 +159,11 @@ function CustomOrderContent() {
   const buildOrderSummaryText = (code?: string) => {
     const deliveryLine =
       deliveryOption === 'yarmouk_university'
-        ? `${locale === 'ar' ? 'الاستلام' : 'Pickup'}: ${t.cart.yarmoukPickup}${
-            pickupGate ? ` — ${pickupGate}` : ''
-          }${pickupTime ? ` (${pickupTime})` : ''}`
+        ? `${locale === 'ar' ? 'الاستلام' : 'Pickup'}: ${t.cart.yarmoukPickup} (${
+            locale === 'ar'
+              ? 'سيتم تحديد المكان والوقت عبر واتساب'
+              : 'Location & time via WhatsApp'
+          })`
         : `${locale === 'ar' ? 'التوصيل' : 'Delivery'}: ${getGovernorateLabel(governorate, locale)}${
             address ? ` — ${address}` : ''
           }`;
@@ -192,7 +186,11 @@ function CustomOrderContent() {
       `${locale === 'ar' ? 'الدفع' : 'Payment'}: ${
         paymentMethod === 'cod' ? t.cart.cod : `CliQ (${cliqNumber})`
       }`,
-      `${locale === 'ar' ? 'الإجمالي' : 'Total'}: ${formatJod(totalJod, locale)}`,
+      `${locale === 'ar' ? 'النطاق السعري التقديري' : 'Estimated Price Range'}: ${priceRangeLabel}${
+        deliveryFee > 0
+          ? ` + ${formatJod(deliveryFee, locale)} ${locale === 'ar' ? 'توصيل' : 'delivery'}`
+          : ''
+      }`,
     ].filter(Boolean);
 
     return lines.join('\n');
@@ -231,8 +229,8 @@ function CustomOrderContent() {
       delivery_option: deliveryOption,
       governorate,
       address,
-      pickup_gate: pickupGate,
-      pickup_time: pickupTime,
+      pickup_gate: '',
+      pickup_time: '',
       payment_method: paymentMethod,
       custom_text: customText,
       artwork_type: artworkType,
@@ -271,8 +269,8 @@ function CustomOrderContent() {
             ? 'irbid'
             : parsed.data.governorate,
         address: parsed.data.address || '',
-        pickup_gate: parsed.data.pickup_gate || '',
-        pickup_time: parsed.data.pickup_time || '',
+        pickup_gate: '',
+        pickup_time: '',
         payment_method: parsed.data.payment_method,
         receipt_image_url: receiptUrl,
         custom_text: parsed.data.custom_text,
@@ -284,10 +282,10 @@ function CustomOrderContent() {
         gift_wrap: parsed.data.gift_wrap,
         gift_card_message: parsed.data.gift_card_message || '',
         notes: parsed.data.notes || '',
-        base_price_jod: artworkBasePrice,
+        base_price_jod: 0,
         gift_wrap_fee_jod: 0,
         delivery_fee_jod: deliveryFee,
-        total_jod: Number(totalJod.toFixed(2)),
+        total_jod: Number(deliveryFee.toFixed(2)),
       });
       setSubmittedOrder(created);
       showToast(t.custom.successTitle, 'success');
@@ -307,19 +305,16 @@ function CustomOrderContent() {
       id: 'cartoon' as const,
       title: t.custom.typeCartoon,
       desc: t.custom.typeCartoonDesc,
-      price: ARTWORK_TYPE_PRICES.cartoon,
     },
     {
       id: 'calligraphy' as const,
       title: t.custom.typeCalligraphy,
       desc: t.custom.typeCalligraphyDesc,
-      price: ARTWORK_TYPE_PRICES.calligraphy,
     },
     {
       id: 'mixed' as const,
       title: t.custom.typeMixed,
       desc: locale === 'ar' ? 'رسم شخصية كرتونية مع كتابة الاسم' : 'Cartoon character + custom name',
-      price: ARTWORK_TYPE_PRICES.mixed,
     },
   ];
 
@@ -352,8 +347,13 @@ function CustomOrderContent() {
               {submittedOrder.order_code}
             </div>
             <div className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
-              {submittedOrder.custom_text} — {formatJod(submittedOrder.total_jod, locale)}
+              {submittedOrder.custom_text} — {priceRangeLabel}
             </div>
+            <p className="mt-1.5 text-[11px] text-neutral-500">
+              {locale === 'ar'
+                ? 'سيتم تأكيد السعر النهائي وتكلفة اللوحة أو الميدالية عبر رسالة واتساب.'
+                : 'The final price of your painting or keychain will be confirmed via WhatsApp.'}
+            </p>
           </div>
 
           <div className="mt-6 flex flex-col gap-2">
@@ -427,7 +427,7 @@ function CustomOrderContent() {
                           <div className="mt-1 text-[11px] opacity-75">{opt.desc}</div>
                         </div>
                         <div className="mt-3 text-sm font-black tabular-nums">
-                          {formatJod(opt.price, locale)}
+                          {priceRangeLabel}
                         </div>
                       </button>
                     );
@@ -644,27 +644,13 @@ function CustomOrderContent() {
               </div>
 
               {deliveryOption === 'yarmouk_university' ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-bold">{t.cart.pickupGateLabel}</label>
-                    <input
-                      type="text"
-                      value={pickupGate}
-                      onChange={(e) => setPickupGate(e.target.value)}
-                      placeholder={t.cart.pickupGatePlaceholder}
-                      className="w-full rounded-sm border border-black/15 bg-[#f7f7f5] px-3 py-2 text-xs dark:border-white/15 dark:bg-[#0d0d0f]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-bold">{t.cart.pickupTimeLabel}</label>
-                    <input
-                      type="text"
-                      value={pickupTime}
-                      onChange={(e) => setPickupTime(e.target.value)}
-                      placeholder={t.cart.pickupTimePlaceholder}
-                      className="w-full rounded-sm border border-black/15 bg-[#f7f7f5] px-3 py-2 text-xs dark:border-white/15 dark:bg-[#0d0d0f]"
-                    />
-                  </div>
+                <div className="flex items-center gap-2 border border-black/10 bg-[#f7f7f5] px-3.5 py-2.5 text-xs text-neutral-600 dark:border-white/10 dark:bg-[#0d0d0f] dark:text-neutral-300">
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                  <span>
+                    {locale === 'ar'
+                      ? 'سيتم تحديد مكان ووقت الاستلام معك عبر رسالة واتساب.'
+                      : 'Pickup location and time will be coordinated with you via WhatsApp.'}
+                  </span>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -828,9 +814,7 @@ function CustomOrderContent() {
                     <span className="text-neutral-600 dark:text-neutral-400">
                       {selectedTypeLabel}
                     </span>
-                    <span className="font-bold tabular-nums">
-                      {formatJod(artworkBasePrice, locale)}
-                    </span>
+                    <span className="font-bold tabular-nums">{priceRangeLabel}</span>
                   </div>
                   {giftWrap && (
                     <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
@@ -846,8 +830,13 @@ function CustomOrderContent() {
                   </div>
                   <div className="flex justify-between border-t border-black/10 pt-3 text-base font-black dark:border-white/10">
                     <span>{t.custom.estimatedTotal}</span>
-                    <span className="tabular-nums">{formatJod(totalJod, locale)}</span>
+                    <span className="tabular-nums">{priceRangeLabel}</span>
                   </div>
+                  <p className="border border-black/10 bg-[#f7f7f5] px-3 py-2 text-[11px] leading-relaxed text-neutral-600 dark:border-white/10 dark:bg-[#0d0d0f] dark:text-neutral-300">
+                    {locale === 'ar'
+                      ? 'سيتم تأكيد السعر النهائي وتكلفة اللوحة أو الميدالية عبر رسالة واتساب.'
+                      : 'The final price of your painting or keychain will be confirmed via WhatsApp.'}
+                  </p>
                 </div>
               </div>
 
@@ -855,7 +844,7 @@ function CustomOrderContent() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-sm bg-[#121214] py-3 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 dark:bg-white dark:text-[#121214]"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-sm bg-[#121214] py-3 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 dark:bg-white dark:text-[#121214]"
                 >
                   {submitting ? (
                     <>
@@ -863,9 +852,7 @@ function CustomOrderContent() {
                       <span>{t.custom.submitting}</span>
                     </>
                   ) : (
-                    <span>
-                      {t.custom.submitCommission} — {formatJod(totalJod, locale)}
-                    </span>
+                    <span>{t.custom.submitCommission}</span>
                   )}
                 </button>
 

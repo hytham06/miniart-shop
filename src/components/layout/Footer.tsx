@@ -83,7 +83,7 @@ export function Footer() {
             </a>
           </div>
           <p className="mt-6 text-[11px] text-neutral-400">
-            © {new Date().getFullYear()} MiniArt Shop — {t.footer.location}. {t.footer.rights}
+            © <span suppressHydrationWarning>{new Date().getFullYear()}</span> MiniArt Shop — {t.footer.location}. {t.footer.rights}
           </p>
         </div>
       </div>

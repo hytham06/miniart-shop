@@ -1030,6 +1030,7 @@ function CartDrawerContent() {
 
                 {view === 'bag' ? (
                   <button
+                    key="btn-proceed-checkout"
                     type="button"
                     onClick={() => setView('checkout')}
                     className="mt-4 min-h-[46px] w-full rounded-sm bg-[#121214] py-3 text-xs font-bold text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-[#121214]"
@@ -1038,6 +1039,7 @@ function CartDrawerContent() {
                   </button>
                 ) : (
                   <button
+                    key="btn-place-order"
                     type="submit"
                     form="checkout-form"
                     disabled={submitting}

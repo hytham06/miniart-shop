@@ -291,7 +291,7 @@ export default function CustomerAccountPage() {
         <div className="border border-black/15 bg-white p-6 dark:border-white/15 dark:bg-[#141417] sm:p-7">
           {authView !== 'forgot' ? (
             <>
-              <div className="grid grid-cols-2 border-b border-black/10 pb-3 dark:border-white/10">
+              <div className="grid grid-cols-2 border-b border-black/10 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => {
@@ -299,7 +299,7 @@ export default function CustomerAccountPage() {
                     setAuthError(null);
                     setAuthInfo(null);
                   }}
-                  className={`pb-2 text-xs font-extrabold transition-colors ${
+                  className={`min-h-[44px] pb-2 text-xs font-extrabold transition-colors ${
                     authView === 'login'
                       ? 'border-b-2 border-[#121214] text-[#121214] dark:border-white dark:text-white'
                       : 'text-neutral-500 hover:text-[#121214] dark:hover:text-white'
@@ -314,7 +314,7 @@ export default function CustomerAccountPage() {
                     setAuthError(null);
                     setAuthInfo(null);
                   }}
-                  className={`pb-2 text-xs font-extrabold transition-colors ${
+                  className={`min-h-[44px] pb-2 text-xs font-extrabold transition-colors ${
                     authView === 'signup'
                       ? 'border-b-2 border-[#121214] text-[#121214] dark:border-white dark:text-white'
                       : 'text-neutral-500 hover:text-[#121214] dark:hover:text-white'
@@ -415,7 +415,7 @@ export default function CustomerAccountPage() {
                           setAuthView('forgot');
                           setAuthError(null);
                         }}
-                        className="text-[11px] font-semibold text-neutral-500 underline hover:text-[#121214] dark:hover:text-white"
+                        className="inline-flex min-h-[36px] items-center px-1 text-[11px] font-semibold text-neutral-500 underline hover:text-[#121214] dark:hover:text-white"
                       >
                         {locale === 'ar' ? 'نسيت كلمة المرور؟' : 'Forgot password?'}
                       </button>

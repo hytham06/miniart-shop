@@ -237,7 +237,7 @@ export const HangingRailGallery = React.memo(function HangingRailGallery() {
                     key={tab.id}
                     type="button"
                     onClick={() => setRailFilter(tab.id)}
-                    className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
+                    className={`min-h-[44px] rounded-sm px-3.5 py-2 text-xs font-bold transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 ${
                       active
                         ? 'bg-[#121214] text-white dark:bg-white dark:text-[#121214]'
                         : 'text-neutral-600 hover:text-[#121214] dark:text-neutral-400 dark:hover:text-white'
@@ -251,7 +251,7 @@ export const HangingRailGallery = React.memo(function HangingRailGallery() {
 
             <Link
               href="/custom"
-              className="inline-flex items-center gap-1.5 rounded-sm bg-[#121214] px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-[#121214]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm bg-[#121214] px-4 py-2.5 text-xs font-bold text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-[#121214] sm:min-h-[36px] sm:py-2"
             >
               <span>{t.hero.ctaCustom}</span>
               <ArrowIcon className="h-3.5 w-3.5" />

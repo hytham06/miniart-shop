@@ -194,7 +194,7 @@ export const CatalogGrid = React.memo(function CatalogGrid({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t.catalog.searchPlaceholder}
-                className="w-full rounded-sm border border-black/12 bg-white py-2 pe-3 ps-9 text-xs text-[#121214] placeholder:text-neutral-400 focus:border-[#121214] focus:outline-none dark:border-white/15 dark:bg-[#141417] dark:text-white dark:focus:border-white"
+                className="min-h-[44px] w-full rounded-sm border border-black/12 bg-white py-2.5 pe-3 ps-9 text-xs text-[#121214] placeholder:text-neutral-400 focus:border-[#121214] focus:outline-none dark:border-white/15 dark:bg-[#141417] dark:text-white dark:focus:border-white sm:min-h-[36px] sm:py-2"
               />
             </div>
 
@@ -210,7 +210,7 @@ export const CatalogGrid = React.memo(function CatalogGrid({
                   key={tab.id}
                   type="button"
                   onClick={() => setCategory(tab.id)}
-                  className={`rounded-sm border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  className={`min-h-[44px] rounded-sm border px-3.5 py-2 text-xs font-bold transition-colors sm:min-h-[36px] sm:py-1.5 ${
                     category === tab.id
                       ? 'border-[#121214] bg-[#121214] text-white dark:border-white dark:bg-white dark:text-[#121214]'
                       : 'border-black/12 bg-transparent text-neutral-600 hover:border-[#121214] hover:text-[#121214] dark:border-white/15 dark:text-neutral-300 dark:hover:border-white dark:hover:text-white'

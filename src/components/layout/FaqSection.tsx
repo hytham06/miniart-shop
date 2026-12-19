@@ -18,7 +18,7 @@ export function FaqSection() {
       ? [
           {
             q: 'كيف أطلب لوحة مخصصة؟',
-            a: `ادخل على صفحة «لوحة مخصصة»، اكتب الاسم أو وصف الشخصية، اختر المقاس وأرفق صورة مرجعية إذا وجدت. مدة التجهيز عادةً ${turnaround}، ونؤكد التفاصيل معك عبر واتساب قبل البدء.`,
+            a: `ادخل على صفحة «لوحة مخصصة»، اكتب الاسم أو وصف الشخصية، اختر نوع العمل (للوحات والميداليات)، وأرفق صورة مرجعية إذا وجدت. تتراوح الأسعار التقديرية بين 2 - 5 د.أ ومدة التجهيز عادةً ${turnaround}، ويتم تأكيد السعر النهائي وتفاصيل التوصيل أو الاستلام معك عبر رسالة واتساب.`,
           },
           {
             q: 'هل يمكنني رؤية اللوحة أو طلب تعديل قبل التسليم؟',
@@ -26,7 +26,7 @@ export function FaqSection() {
           },
           {
             q: 'كيف يعمل التسليم المجاني داخل جامعة اليرموك؟',
-            a: 'اختر «جامعة اليرموك (تسليم داخل الجامعة)» عند إتمام الطلب بسعر 0 د.أ، وحدد البوابة أو الكلية والوقت المناسب لك — نتواصل معك لتسليمك الطلب داخل الحرم الجامعي.',
+            a: 'اختر «جامعة اليرموك (تسليم داخل الجامعة)» عند إتمام الطلب بسعر 0 د.أ، وسيتم تحديد مكان ووقت الاستلام معك عبر رسالة واتساب للتسليم داخل الحرم الجامعي.',
           },
           {
             q: 'كم تكلفة التوصيل لإربد وباقي المحافظات؟',
@@ -39,8 +39,8 @@ export function FaqSection() {
         ]
       : [
           {
-            q: 'How does ordering a custom painting work?',
-            a: `Open the Custom Order page, enter your name or cartoon idea, choose the canvas size, and attach an optional reference photo. Turnaround is typically ${turnaround}, and we confirm details over WhatsApp before painting.`,
+            q: 'How does ordering a custom painting or keychain work?',
+            a: `Open the Custom Order page, enter your name or cartoon idea, choose the artwork style (for paintings and keychains), and attach an optional reference photo. Estimated prices range from 2 - 5 JOD with a typical turnaround of ${turnaround}, and the final cost along with pickup or delivery details are confirmed via WhatsApp.`,
           },
           {
             q: 'Can I preview the painting or request tweaks before delivery?',
@@ -48,7 +48,7 @@ export function FaqSection() {
           },
           {
             q: 'How does free pickup at Yarmouk University work?',
-            a: 'Choose "Yarmouk University (On-Campus Pickup)" at checkout for 0 JOD, add your preferred gate/college and time, and we coordinate handover right on campus.',
+            a: 'Choose "Yarmouk University (On-Campus Pickup)" at checkout for 0 JOD, and we will coordinate the pickup location and time with you via WhatsApp right on campus.',
           },
           {
             q: 'How much is delivery to Irbid and other Jordan governorates?',

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import { Cairo, IBM_Plex_Sans_Arabic, Inter } from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
@@ -118,10 +119,13 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${cairo.variable} ${ibmArabic.variable} ${inter.variable}`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: foucScript }} />
-      </head>
-      <body className="min-h-screen overflow-x-hidden antialiased selection:bg-studio-ink selection:text-white dark:selection:bg-white dark:selection:text-studio-ink">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen overflow-x-hidden antialiased selection:bg-studio-ink selection:text-white dark:selection:bg-white dark:selection:text-studio-ink"
+      >
+        <Script id="miniart-fouc-init" strategy="beforeInteractive">
+          {foucScript}
+        </Script>
         <AppProvider>
           <ErrorBoundary>
             <div className="flex min-h-screen flex-col overflow-x-hidden">

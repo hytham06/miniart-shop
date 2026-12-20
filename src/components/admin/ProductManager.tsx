@@ -23,7 +23,7 @@ import {
   isProductSoldOut,
   PRODUCT_CATEGORIES,
 } from '@/lib/constants';
-import { trimTransparentBlob } from '@/lib/image-editor-utils';
+import { protectCutoutBlob, trimTransparentBlob } from '@/lib/image-editor-utils';
 import {
   deleteProduct,
   isSupabaseConfigured,
@@ -52,7 +52,7 @@ const REMOVAL_MODE_OPTIONS: Array<{
     id: 'canvas',
     ar: 'لوحات كانفس',
     en: 'Canvas',
-    padding: 0.025,
+    padding: 0.05,
     hintAr: 'يحافظ على اللوحة مع إطارها الخارجي ويزيل الخلفية خلفها فقط.',
     hintEn: 'Keeps painting artwork and outer canvas frame intact; removes wall/background.',
   },
@@ -60,7 +60,7 @@ const REMOVAL_MODE_OPTIONS: Array<{
     id: 'wood',
     ar: 'خشب',
     en: 'Wood',
-    padding: 0.05,
+    padding: 0.06,
     hintAr: 'يحافظ على حواف القطعة الخشبية وألوانها الطبيعية دون قص زائد.',
     hintEn: 'Preserves wooden silhouette, edges, and warm natural grain.',
   },
@@ -68,7 +68,7 @@ const REMOVAL_MODE_OPTIONS: Array<{
     id: 'keychain',
     ar: 'ميداليات',
     en: 'Keychain',
-    padding: 0.04,
+    padding: 0.06,
     hintAr: 'يعزل الميدالية مع الحلقة والحبل ويزيل اليد أو الستاند (مع أداة تنظيف دقيقة).',
     hintEn: 'Isolates charm + ring/cord and strips stands/hands with fine erase tool.',
   },
@@ -76,7 +76,7 @@ const REMOVAL_MODE_OPTIONS: Array<{
     id: 'necklace',
     ar: 'سناسيل',
     en: 'Necklace',
-    padding: 0.04,
+    padding: 0.06,
     hintAr: 'يعزل السنسال والحبل فقط ويساعدك على مسح الرقبة أو الستاند بدقة.',
     hintEn: 'Isolates pendant + chain/cord with fine brush to clear neck/display bust.',
   },
@@ -319,17 +319,20 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
         });
       }
 
-      // Preserve full-frame untrimmed cutout so Restore brush aligns 1:1 with original photo
-      const rawUrl = URL.createObjectURL(resultBlob);
+      // Universal edge & thin-detail preservation across all 4 modes
+      const protectedBlob = await protectCutoutBlob(resultBlob, sourceFile, mode);
+
+      // Preserve full-frame untrimmed cutout so Restore brush & Ghost Original align 1:1 with original photo
+      const rawUrl = URL.createObjectURL(protectedBlob);
       setRawCutoutPreviewUrl((prev) => {
         if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
         return rawUrl;
       });
 
-      // Auto-trim transparent padding tuned to the selected category mode
+      // Auto-trim transparent padding with safe balanced margins around edges/corners/cords
       const modePadding =
-        REMOVAL_MODE_OPTIONS.find((m) => m.id === mode)?.padding ?? 0.05;
-      const trimmedBlob = await trimTransparentBlob(resultBlob, modePadding);
+        REMOVAL_MODE_OPTIONS.find((m) => m.id === mode)?.padding ?? 0.06;
+      const trimmedBlob = await trimTransparentBlob(protectedBlob, modePadding);
       const baseName = sourceFile.name.replace(/\.[^.]+$/, '') || 'product';
       const pngFile = new File([trimmedBlob], `${baseName}-cutout.png`, {
         type: 'image/png',

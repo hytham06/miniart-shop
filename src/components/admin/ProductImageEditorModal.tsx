@@ -5,15 +5,18 @@ import {
   Check,
   Crop,
   Eraser,
+  Eye,
   Loader2,
   Paintbrush,
   RotateCcw,
+  ShieldCheck,
   Undo2,
   X,
 } from 'lucide-react';
 import {
   canvasToPngFile,
   loadImageElement,
+  protectCutoutEdgesOnCanvas,
 } from '@/lib/image-editor-utils';
 
 export type RemovalMode = 'canvas' | 'wood' | 'keychain' | 'necklace';
@@ -49,22 +52,22 @@ const MODE_HINTS: Record<RemovalMode, { ar: string; en: string; padding: number 
   canvas: {
     ar: 'وضع لوحات الكانفس: حافظ على اللوحة وإطارها الخارجي — يمكنك استخدام «استرجاع» لإعادة أي حافة مقصوصة أو «إبقاء الإطار فقط».',
     en: 'Canvas mode: keep the artwork and outer frame intact — use Restore Brush for clipped edges or Crop Rectangle.',
-    padding: 0.025,
+    padding: 0.05,
   },
   wood: {
     ar: 'وضع الخشب: حافظ على شكل القطعة الخشبية وألوانها الطبيعية مع قص تلقائي للهوامش الشفافة.',
     en: 'Wood mode: preserve the wood silhouette and natural grain with free crop and soft erase/restore brushes.',
-    padding: 0.05,
+    padding: 0.06,
   },
   keychain: {
     ar: 'تنظيف الحبل/الستاند: استخدم الممحاة الدقيقة لمسح الستاند أو اليد مع إبقاء الميدالية والحلقة/الحبل.',
     en: 'Keychain cleanup: use the fine Erase Brush to remove stands or hands while keeping the charm and ring/cord.',
-    padding: 0.04,
+    padding: 0.06,
   },
   necklace: {
     ar: 'استخدم الممحاة لمسح الرقبة أو الستاند مع إبقاء السنسال والحبل.',
     en: 'Necklace cleanup: use the fine Erase Brush to remove the neck or display bust while keeping the pendant and chain.',
-    padding: 0.04,
+    padding: 0.06,
   },
 };
 
@@ -104,6 +107,8 @@ export function ProductImageEditorModal({
   const [cropRect, setCropRect] = useState<NormalizedRect>({ x: 0, y: 0, w: 1, h: 1 });
   const [cropDirty, setCropDirty] = useState(false);
   const [historyLen, setHistoryLen] = useState(0);
+  const [ghostOriginal, setGhostOriginal] = useState(false);
+  const [edgesProtected, setEdgesProtected] = useState(false);
 
   // Brush cursor indicator (relative to displayed canvas box in CSS px)
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number; radiusPx: number } | null>(
@@ -128,19 +133,34 @@ export function ProductImageEditorModal({
     startRect: NormalizedRect;
   } | null>(null);
 
-  const renderDisplay = useCallback(() => {
-    const display = displayCanvasRef.current;
-    const work = workCanvasRef.current;
-    if (!display || !work) return;
-    if (display.width !== work.width || display.height !== work.height) {
-      display.width = work.width;
-      display.height = work.height;
-    }
-    const ctx = display.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, display.width, display.height);
-    ctx.drawImage(work, 0, 0);
-  }, []);
+  const renderDisplay = useCallback(
+    (showGhost: boolean = ghostOriginal) => {
+      const display = displayCanvasRef.current;
+      const work = workCanvasRef.current;
+      const orig = origCanvasRef.current;
+      if (!display || !work) return;
+      if (display.width !== work.width || display.height !== work.height) {
+        display.width = work.width;
+        display.height = work.height;
+      }
+      const ctx = display.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, display.width, display.height);
+      // Optional ~30% Ghost Original guide behind the cutout (visual only, never exported)
+      if (showGhost && orig && orig.width === work.width && orig.height === work.height) {
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        ctx.drawImage(orig, 0, 0);
+        ctx.restore();
+      }
+      ctx.drawImage(work, 0, 0);
+    },
+    [ghostOriginal]
+  );
+
+  useEffect(() => {
+    renderDisplay(ghostOriginal);
+  }, [ghostOriginal, renderDisplay]);
 
   const captureSnapshot = useCallback((): HistorySnapshot | null => {
     const work = workCanvasRef.current;
@@ -210,6 +230,8 @@ export function ProductImageEditorModal({
       }
       setCropRect({ x: 0, y: 0, w: 1, h: 1 });
       setCropDirty(false);
+      setGhostOriginal(false);
+      setEdgesProtected(false);
       historyRef.current = [];
       setHistoryLen(0);
 
@@ -644,7 +666,20 @@ export function ProductImageEditorModal({
     historyRef.current = [];
     setHistoryLen(0);
     setAspectPreset('free');
+    setEdgesProtected(false);
     restoreSnapshot(initialSnapshotRef.current);
+  };
+
+  const handleProtectEdges = () => {
+    const work = workCanvasRef.current;
+    const orig = origCanvasRef.current;
+    if (!work || !orig) return;
+    pushHistory();
+    const ok = protectCutoutEdgesOnCanvas(work, orig, removalMode);
+    if (ok) {
+      setEdgesProtected(true);
+      renderDisplay(ghostOriginal);
+    }
   };
 
   const handleCommitSave = async () => {
@@ -765,8 +800,40 @@ export function ProductImageEditorModal({
             </button>
           </div>
 
-          {/* History Controls */}
-          <div className="flex items-center gap-1.5">
+          {/* Smart Assist & History Controls (Universal across all 4 categories) */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={saving || loading}
+              onClick={() => setGhostOriginal((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-sm border px-2.5 text-[11px] font-bold transition-colors disabled:opacity-40 ${
+                ghostOriginal
+                  ? 'border-[#686E4E] bg-[#686E4E] text-[#F5F1EB] dark:border-[#D9A7B0] dark:bg-[#D9A7B0] dark:text-[#161813]'
+                  : 'border-[#686E4E]/30 bg-[#FBF9F5] text-[#686E4E] hover:border-[#686E4E] dark:border-white/15 dark:bg-[#18181c] dark:text-[#F5F1EB]'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>
+                {locale === 'ar' ? 'إظهار الأصل بشفافية' : 'Ghost Original'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={saving || loading}
+              onClick={handleProtectEdges}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-sm border px-2.5 text-[11px] font-bold transition-colors disabled:opacity-40 ${
+                edgesProtected
+                  ? 'border-emerald-600 bg-emerald-600/15 text-emerald-800 dark:text-emerald-300'
+                  : 'border-[#D9A7B0] bg-[#D9A7B0]/20 text-[#686E4E] hover:bg-[#D9A7B0]/35 dark:text-[#F5F1EB]'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>
+                {locale === 'ar' ? 'حماية الحواف والتفاصيل' : 'Protect Edges'}
+              </span>
+            </button>
+
             <button
               type="button"
               disabled={historyLen === 0 || saving}

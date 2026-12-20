@@ -10,19 +10,25 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        brand: {
+          cream: '#F5F1EB',
+          olive: '#8D9473',
+          'olive-deep': '#686E4E',
+          pink: '#D9A7B0',
+        },
         studio: {
-          light: '#f7f7f5',
-          'light-elevated': '#ffffff',
-          'light-muted': '#ecece8',
-          dark: '#0d0d0f',
-          'dark-elevated': '#16161a',
-          'dark-muted': '#1f1f25',
-          ink: '#141416',
-          'ink-soft': '#5b5b63',
-          accent: '#c96f4b',
-          'accent-dark': '#e28862',
-          sage: '#6e8c78',
-          gold: '#c7a45b',
+          light: '#F5F1EB',
+          'light-elevated': '#FBF9F5',
+          'light-muted': '#EBE4D9',
+          dark: '#161813',
+          'dark-elevated': '#1E211A',
+          'dark-muted': '#292D23',
+          ink: '#686E4E',
+          'ink-soft': '#7B8163',
+          accent: '#8D9473',
+          'accent-dark': '#D9A7B0',
+          sage: '#8D9473',
+          gold: '#D9A7B0',
         },
       },
       fontFamily: {

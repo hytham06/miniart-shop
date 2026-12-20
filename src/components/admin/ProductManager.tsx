@@ -17,7 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { formatJod } from '@/lib/constants';
+import {
+  formatJod,
+  getCategoryLabel,
+  isProductSoldOut,
+  PRODUCT_CATEGORIES,
+} from '@/lib/constants';
 import { trimTransparentBlob } from '@/lib/image-editor-utils';
 import {
   deleteProduct,
@@ -82,26 +87,45 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
   const { locale, t, showToast } = useApp();
   const supabaseReady = isSupabaseConfigured();
 
-  const [productTab, setProductTab] = useState<ProductCategory>('ready_painting');
+  const [productTab, setProductTab] = useState<ProductCategory>('canvas');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [previousImageUrl, setPreviousImageUrl] = useState<string | undefined>(undefined);
 
-  const paintings = useMemo(
-    () => products.filter((p) => p.category === 'ready_painting'),
-    [products]
-  );
-  const keychains = useMemo(
-    () => products.filter((p) => p.category === 'keychain'),
-    [products]
-  );
-  const visibleProducts = productTab === 'ready_painting' ? paintings : keychains;
+  const categoryCounts = useMemo(() => {
+    const counts: Record<ProductCategory, number> = {
+      canvas: 0,
+      wood: 0,
+      keychain: 0,
+      necklace: 0,
+      sold_out: 0,
+    };
+    for (const p of products) {
+      if (isProductSoldOut(p)) {
+        counts.sold_out += 1;
+      }
+      if (p.category !== 'sold_out' && counts[p.category] !== undefined) {
+        counts[p.category] += 1;
+      }
+    }
+    return counts;
+  }, [products]);
+
+  const visibleProducts = useMemo(() => {
+    if (productTab === 'sold_out') {
+      return products.filter((p) => isProductSoldOut(p));
+    }
+    return products.filter((p) => p.category === productTab);
+  }, [products, productTab]);
+
+  const activeCategoryMeta =
+    PRODUCT_CATEGORIES.find((c) => c.id === productTab) ?? PRODUCT_CATEGORIES[0];
 
   const [titleAr, setTitleAr] = useState('');
   const [titleEn, setTitleEn] = useState('');
   const [descAr, setDescAr] = useState('');
   const [descEn, setDescEn] = useState('');
-  const [category, setCategory] = useState<ProductCategory>('ready_painting');
+  const [category, setCategory] = useState<ProductCategory>('canvas');
   const [readyStatus, setReadyStatus] = useState<ReadyStatus>('ready_now');
   const [priceJod, setPriceJod] = useState('15');
   const [dimensions, setDimensions] = useState('');
@@ -173,12 +197,12 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
     setDescAr('');
     setDescEn('');
     setCategory(targetCategory);
-    setReadyStatus('ready_now');
-    setPriceJod(targetCategory === 'keychain' ? '4' : '15');
+    setReadyStatus(targetCategory === 'sold_out' ? 'sold_out' : 'ready_now');
+    setPriceJod(targetCategory === 'keychain' || targetCategory === 'necklace' ? '4' : '15');
     setDimensions('');
-    setStockCount('5');
-    setIsAvailable(true);
-    setFeaturedOnRail(true);
+    setStockCount(targetCategory === 'sold_out' ? '0' : '5');
+    setIsAvailable(targetCategory !== 'sold_out');
+    setFeaturedOnRail(targetCategory !== 'sold_out');
     setRailOrder(String(products.length + 1));
     setImageUrl('');
     setVariants([{ ...EMPTY_VARIANT }]);
@@ -514,50 +538,42 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
         <button
           type="button"
           onClick={() => openCreate(productTab)}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-sm bg-[#121214] px-4 py-2.5 text-xs font-bold text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-[#121214]"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-sm bg-[#686E4E] px-4 py-2.5 text-xs font-bold text-[#F5F1EB] transition-opacity hover:opacity-90 dark:bg-[#8D9473] dark:text-[#161813]"
         >
           <Plus className="h-4 w-4" />
           <span>
-            {productTab === 'ready_painting'
-              ? locale === 'ar'
-                ? 'إضافة لوحة جديدة'
-                : 'Add New Painting'
-              : locale === 'ar'
-                ? 'إضافة ميدالية جديدة'
-                : 'Add New Keychain'}
+            {locale === 'ar'
+              ? `إضافة ${activeCategoryMeta.singular_ar} جديدة`
+              : `Add New ${activeCategoryMeta.singular_en}`}
           </span>
         </button>
       </div>
 
-      {/* Dedicated Sub-Tabs: Paintings vs Keychains */}
+      {/* Dedicated 5-Category Sub-Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex border border-black/15 bg-white p-1 dark:border-white/15 dark:bg-[#141417]">
-          <button
-            type="button"
-            onClick={() => setProductTab('ready_painting')}
-            className={`inline-flex min-h-[38px] items-center gap-2 rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
-              productTab === 'ready_painting'
-                ? 'bg-[#121214] text-white dark:bg-white dark:text-[#121214]'
-                : 'text-neutral-600 hover:text-[#121214] dark:text-neutral-400 dark:hover:text-white'
-            }`}
-          >
-            <Palette className="h-3.5 w-3.5" />
-            <span>{locale === 'ar' ? 'اللوحات الجاهزة' : 'Paintings'}</span>
-            <span className="font-mono text-[11px] opacity-75">({paintings.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setProductTab('keychain')}
-            className={`inline-flex min-h-[38px] items-center gap-2 rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
-              productTab === 'keychain'
-                ? 'bg-[#121214] text-white dark:bg-white dark:text-[#121214]'
-                : 'text-neutral-600 hover:text-[#121214] dark:text-neutral-400 dark:hover:text-white'
-            }`}
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            <span>{locale === 'ar' ? 'الميداليات' : 'Keychains'}</span>
-            <span className="font-mono text-[11px] opacity-75">({keychains.length})</span>
-          </button>
+        <div className="flex flex-wrap gap-1 border border-[#686E4E]/20 bg-[#FBF9F5] p-1 dark:border-[#D9A7B0]/20 dark:bg-[#1E211A]">
+          {PRODUCT_CATEGORIES.map((cat) => {
+            const active = productTab === cat.id;
+            const Icon = cat.id === 'keychain' ? KeyRound : Palette;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setProductTab(cat.id)}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-sm px-3.5 py-2 text-xs font-bold transition-colors ${
+                  active
+                    ? 'bg-[#686E4E] text-[#F5F1EB] dark:bg-[#8D9473] dark:text-[#161813]'
+                    : 'text-[#686E4E]/80 hover:bg-[#D9A7B0]/20 hover:text-[#686E4E] dark:text-[#F5F1EB]/75 dark:hover:text-[#F5F1EB]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{locale === 'ar' ? cat.ar : cat.en}</span>
+                <span className="font-mono text-[11px] opacity-75">
+                  ({categoryCounts[cat.id]})
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -574,30 +590,20 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
         </div>
       )}
 
-      {/* Products Table (Filtered by Active Tab: Paintings or Keychains) */}
+      {/* Products Table (Filtered by Active Category Tab) */}
       <div className="overflow-x-auto border border-black/12 bg-white dark:border-white/12 dark:bg-[#141417]">
         {visibleProducts.length === 0 ? (
           <div className="py-12 text-center text-xs text-neutral-500">
-            {productTab === 'ready_painting'
-              ? locale === 'ar'
-                ? 'لا توجد لوحات جاهزة بعد — انقر «إضافة لوحة جديدة» للبدء.'
-                : 'No paintings yet — click "Add New Painting" to start.'
-              : locale === 'ar'
-                ? 'لا توجد ميداليات بعد — انقر «إضافة ميدالية جديدة» للبدء.'
-                : 'No keychains yet — click "Add New Keychain" to start.'}
+            {locale === 'ar'
+              ? `لا توجد عناصر في قسم «${activeCategoryMeta.ar}» بعد — انقر «إضافة ${activeCategoryMeta.singular_ar} جديدة» للبدء.`
+              : `No items in "${activeCategoryMeta.en}" yet — click "Add New ${activeCategoryMeta.singular_en}" to start.`}
           </div>
         ) : (
           <table className="w-full min-w-[780px] border-collapse text-start text-xs">
             <thead>
               <tr className="border-b border-black/10 bg-[#f7f7f5] text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:border-white/10 dark:bg-[#0d0d0f]">
                 <th className="px-4 py-3 text-start">
-                  {productTab === 'ready_painting'
-                    ? locale === 'ar'
-                      ? 'اللوحة'
-                      : 'Painting'
-                    : locale === 'ar'
-                      ? 'الميدالية'
-                      : 'Keychain'}
+                  {locale === 'ar' ? activeCategoryMeta.singular_ar : activeCategoryMeta.singular_en}
                 </th>
                 <th className="px-4 py-3 text-start">{t.admin.readyStatusLabel}</th>
                 <th className="px-4 py-3 text-start">{locale === 'ar' ? 'السعر' : 'Price'}</th>
@@ -731,20 +737,16 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
             <div className="flex items-center justify-between border-b border-black/10 pb-4 dark:border-white/10">
               <h3 className="text-base font-black text-[#121214] dark:text-white">
                 {editingId
-                  ? category === 'keychain'
-                    ? locale === 'ar'
-                      ? 'تعديل الميدالية'
-                      : 'Edit Keychain'
-                    : locale === 'ar'
-                      ? 'تعديل اللوحة'
-                      : 'Edit Painting'
-                  : category === 'keychain'
-                    ? locale === 'ar'
-                      ? 'إضافة ميدالية جديدة'
-                      : 'Add New Keychain'
-                    : locale === 'ar'
-                      ? 'إضافة لوحة جديدة'
-                      : 'Add New Painting'}
+                  ? locale === 'ar'
+                    ? `تعديل ${getCategoryLabel(category, 'ar')}`
+                    : `Edit ${getCategoryLabel(category, 'en')}`
+                  : locale === 'ar'
+                    ? `إضافة ${
+                        PRODUCT_CATEGORIES.find((c) => c.id === category)?.singular_ar || 'منتج'
+                      } جديدة`
+                    : `Add New ${
+                        PRODUCT_CATEGORIES.find((c) => c.id === category)?.singular_en || 'Product'
+                      }`}
               </h3>
               <button
                 type="button"
@@ -1016,12 +1018,15 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
                       onChange={(e) => setCategory(e.target.value as ProductCategory)}
                       className="w-full rounded-sm border border-black/15 bg-white px-2.5 py-2 text-xs dark:border-white/15 dark:bg-[#18181c]"
                     >
-                      <option value="ready_painting">{t.product.painting}</option>
-                      <option value="keychain">{t.product.keychain}</option>
+                      {PRODUCT_CATEGORIES.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {locale === 'ar' ? cat.ar : cat.en}
+                        </option>
+                      ))}
                     </select>
                   ) : (
                     <div className="flex h-[34px] items-center rounded-sm border border-black/12 bg-black/[0.04] px-2.5 text-xs font-bold text-[#121214] dark:border-white/15 dark:bg-white/[0.06] dark:text-white">
-                      {category === 'keychain' ? t.product.keychain : t.product.painting}
+                      {getCategoryLabel(category, locale)}
                     </div>
                   )}
                 </div>
@@ -1037,6 +1042,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
                   >
                     <option value="ready_now">{t.product.readyNow}</option>
                     <option value="made_to_order">{t.product.madeToOrder}</option>
+                    <option value="sold_out">{locale === 'ar' ? 'سولد اوت' : 'Sold Out'}</option>
                   </select>
                 </div>
 

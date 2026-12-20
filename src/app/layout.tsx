@@ -6,6 +6,7 @@ import { AppProvider } from '@/context/AppContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { MarqueeTicker } from '@/components/layout/MarqueeTicker';
+import { BotanicalEdgeLeaves } from '@/components/layout/BotanicalEdgeLeaves';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { ToastBanner } from '@/components/ui/Toast';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -34,7 +35,7 @@ const inter = Inter({
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://miniartshop.jo';
 const seoTitle = 'ميني آرت شوب | لوحات وميداليات مرسومة باليد — إربد';
 const seoDescription =
-  'لوحات كرتونية وميداليات مرسومة باليد حسب الطلب أو جاهزة للاستلام من إربد، الأردن. توصيل مجاني داخل جامعة اليرموك و2 د.أ لباقي المحافظات.';
+  'لوحات كانفس وخشب وميداليات وسناسيل مرسومة باليد حسب الطلب أو جاهزة للاستلام من إربد، الأردن. توصيل مجاني داخل جامعة اليرموك و2.5 د.أ لباقي المحافظات.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -81,8 +82,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7f7f5' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0d0f' },
+    { media: '(prefers-color-scheme: light)', color: '#F5F1EB' },
+    { media: '(prefers-color-scheme: dark)', color: '#161813' },
   ],
 };
 
@@ -121,14 +122,15 @@ export default function RootLayout({
     >
       <body
         suppressHydrationWarning
-        className="min-h-screen overflow-x-hidden antialiased selection:bg-studio-ink selection:text-white dark:selection:bg-white dark:selection:text-studio-ink"
+        className="min-h-screen overflow-x-hidden bg-[#F5F1EB] text-[#3B402B] antialiased selection:bg-[#686E4E] selection:text-[#F5F1EB] dark:bg-[#161813] dark:text-[#F5F1EB] dark:selection:bg-[#D9A7B0] dark:selection:text-[#161813]"
       >
         <Script id="miniart-fouc-init" strategy="beforeInteractive">
           {foucScript}
         </Script>
         <AppProvider>
           <ErrorBoundary>
-            <div className="flex min-h-screen flex-col overflow-x-hidden">
+            <BotanicalEdgeLeaves />
+            <div className="relative z-20 flex min-h-screen flex-col overflow-x-hidden">
               <Navbar />
               <main className="flex-1">{children}</main>
               <Footer />

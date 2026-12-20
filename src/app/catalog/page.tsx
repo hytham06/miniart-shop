@@ -4,31 +4,38 @@ import React, { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CatalogGrid } from '@/components/catalog/CatalogGrid';
 import { useApp } from '@/context/AppContext';
+import { getCategoryLabel } from '@/lib/constants';
 import type { ProductCategory } from '@/types';
 
+const VALID_CATEGORIES = new Set<ProductCategory>([
+  'canvas',
+  'wood',
+  'keychain',
+  'necklace',
+  'sold_out',
+]);
+
 function CatalogContent() {
-  const { t } = useApp();
+  const { locale, t } = useApp();
   const searchParams = useSearchParams();
   const rawCategory = searchParams.get('category');
   const productSlug = searchParams.get('product') || undefined;
+  const normalizedCategory =
+    rawCategory === 'ready_painting' || rawCategory === 'painting' ? 'canvas' : rawCategory;
   const initialCategory: 'all' | ProductCategory =
-    rawCategory === 'ready_painting' || rawCategory === 'painting'
-      ? 'ready_painting'
-      : rawCategory === 'keychain'
-        ? 'keychain'
-        : 'all';
+    normalizedCategory && VALID_CATEGORIES.has(normalizedCategory as ProductCategory)
+      ? (normalizedCategory as ProductCategory)
+      : 'all';
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-10 sm:px-6 lg:px-8">
       <div className="mb-8">
-        <h1 className="text-3xl font-black tracking-tight text-[#121214] dark:text-white">
-          {initialCategory === 'ready_painting'
-            ? t.nav.paintings
-            : initialCategory === 'keychain'
-              ? t.nav.keychains
-              : t.catalog.heading}
+        <h1 className="text-3xl font-black tracking-tight text-[#686E4E] dark:text-[#F5F1EB]">
+          {initialCategory === 'all'
+            ? t.catalog.heading
+            : getCategoryLabel(initialCategory, locale)}
         </h1>
-        <p className="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">
+        <p className="mt-1.5 text-sm text-[#686E4E]/80 dark:text-[#F5F1EB]/75">
           {t.catalog.subheading}
         </p>
       </div>

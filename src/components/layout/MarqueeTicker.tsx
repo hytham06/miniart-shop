@@ -17,7 +17,7 @@ export function MarqueeTicker() {
   return (
     <div
       dir="ltr"
-      className="fixed bottom-0 left-0 right-0 z-30 overflow-hidden border-t border-black/15 bg-[#121214] text-[11px] font-medium tracking-wide text-[#f7f7f5] dark:border-white/15 dark:bg-[#141417]"
+      className="fixed bottom-0 left-0 right-0 z-30 overflow-hidden border-t border-[#D9A7B0]/35 bg-[#686E4E] text-[11px] font-medium tracking-wide text-[#F5F1EB] dark:border-[#D9A7B0]/25 dark:bg-[#1E211A]"
       role="region"
       aria-label="Store announcements"
     >
@@ -30,7 +30,7 @@ export function MarqueeTicker() {
                 dir={locale === 'ar' ? 'rtl' : 'ltr'}
                 className="inline-flex items-center gap-4 px-6 whitespace-nowrap"
               >
-                <span className="h-1 w-1 shrink-0 bg-neutral-400" />
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9A7B0]" />
                 <span>{segment}</span>
               </span>
             ))}

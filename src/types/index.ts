@@ -1,8 +1,8 @@
 export type Locale = 'ar' | 'en';
 export type ThemeMode = 'light' | 'dark';
 
-export type ProductCategory = 'ready_painting' | 'keychain';
-export type ReadyStatus = 'ready_now' | 'made_to_order';
+export type ProductCategory = 'canvas' | 'wood' | 'keychain' | 'necklace' | 'sold_out';
+export type ReadyStatus = 'ready_now' | 'made_to_order' | 'sold_out';
 export type ArtworkType = 'cartoon' | 'calligraphy' | 'mixed';
 export type DeliveryOption = 'yarmouk_university' | 'jordan_delivery';
 export type PaymentMethod = 'cod' | 'cliq';

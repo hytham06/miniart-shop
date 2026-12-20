@@ -1,7 +1,45 @@
-import type { CustomSizeOption, GovernorateId, OrderStatus, SiteSettings } from '@/types';
+import type {
+  CustomSizeOption,
+  GovernorateId,
+  Locale,
+  OrderStatus,
+  Product,
+  ProductCategory,
+  SiteSettings,
+} from '@/types';
 
 export const CLIQ_NUMBER_DEFAULT = '0790307251';
-export const FLAT_DELIVERY_FEE_JOD = 2.0;
+export const FLAT_DELIVERY_FEE_JOD = 2.5;
+
+export const PRODUCT_CATEGORIES: Array<{
+  id: ProductCategory;
+  ar: string;
+  en: string;
+  singular_ar: string;
+  singular_en: string;
+}> = [
+  { id: 'canvas', ar: 'لوحات كانفس', en: 'Canvas Paintings', singular_ar: 'لوحة كانفس', singular_en: 'Canvas Painting' },
+  { id: 'wood', ar: 'خشب', en: 'Wood Art', singular_ar: 'قطعة خشب', singular_en: 'Wood Piece' },
+  { id: 'keychain', ar: 'ميداليات', en: 'Keychains', singular_ar: 'ميدالية', singular_en: 'Keychain' },
+  { id: 'necklace', ar: 'سناسيل', en: 'Necklaces', singular_ar: 'سنسال', singular_en: 'Necklace' },
+  { id: 'sold_out', ar: 'سولد اوت', en: 'Sold Out', singular_ar: 'قطعة سولد اوت', singular_en: 'Sold Out Piece' },
+];
+
+export function getCategoryLabel(category: ProductCategory | string, locale: Locale = 'ar'): string {
+  const normalized = category === 'ready_painting' || category === 'painting' ? 'canvas' : category;
+  const found = PRODUCT_CATEGORIES.find((c) => c.id === normalized);
+  if (!found) return normalized;
+  return locale === 'ar' ? found.ar : found.en;
+}
+
+export function isProductSoldOut(product: Pick<Product, 'is_available' | 'stock_count' | 'ready_status' | 'category'>): boolean {
+  return (
+    !product.is_available ||
+    product.stock_count <= 0 ||
+    product.ready_status === 'sold_out' ||
+    product.category === 'sold_out'
+  );
+}
 
 export const JORDAN_GOVERNORATES: Array<{
   id: GovernorateId;
@@ -25,9 +63,9 @@ export const JORDAN_GOVERNORATES: Array<{
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   id: 'default',
   marquee_ar:
-    'تسليم مجاني داخل جامعة اليرموك • تغليف هدية وبطاقة مجاناً • توصيل بـ 2 د.أ لكل الأردن • كليك 0790307251 • @miniartshop_',
+    'تسليم مجاني داخل جامعة اليرموك • تغليف هدية وبطاقة مجاناً • توصيل بـ 2.5 د.أ لكل الأردن • كليك 0790307251 • @miniartshop_',
   marquee_en:
-    'Free Yarmouk University Pickup • Free Gift Wrap & Card • 2 JOD All-Jordan Delivery • CliQ 0790307251 • @miniartshop_',
+    'Free Yarmouk University Pickup • Free Gift Wrap & Card • 2.5 JOD All-Jordan Delivery • CliQ 0790307251 • @miniartshop_',
   instagram_handle: process.env.NEXT_PUBLIC_INSTAGRAM_HANDLE || 'miniartshop_',
   whatsapp_number: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '962790307251',
   cliq_number: CLIQ_NUMBER_DEFAULT,

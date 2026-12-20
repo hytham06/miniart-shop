@@ -6,7 +6,12 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { formatJod } from '@/lib/constants';
+import {
+  formatJod,
+  getCategoryLabel,
+  isProductSoldOut,
+  PRODUCT_CATEGORIES,
+} from '@/lib/constants';
 import { ArtworkLightbox } from '@/components/gallery/ArtworkLightbox';
 import type { Locale, Product, ProductCategory } from '@/types';
 
@@ -24,8 +29,6 @@ interface RailArtworkCardProps {
   isDimmed: boolean;
   restRotateY: number;
   locale: Locale;
-  keychainLabel: string;
-  paintingLabel: string;
   soldOutLabel: string;
   onHover: (id: string | null) => void;
   onSelect: (idx: number) => void;
@@ -38,17 +41,16 @@ const RailArtworkCard = React.memo(function RailArtworkCard({
   isDimmed,
   restRotateY,
   locale,
-  keychainLabel,
-  paintingLabel,
   soldOutLabel,
   onHover,
   onSelect,
 }: RailArtworkCardProps) {
-  const isKeychain = item.category === 'keychain';
-  const isSoldOut = !item.is_available || item.stock_count <= 0;
+  const isCompactPiece = item.category === 'keychain' || item.category === 'necklace';
+  const isSoldOut = isProductSoldOut(item);
   const isPng = isTransparentCutout(item.image_url);
-  const wireHeight = isKeychain ? 68 + (idx % 2) * 16 : 38 + (idx % 2) * 18;
+  const wireHeight = isCompactPiece ? 68 + (idx % 2) * 16 : 38 + (idx % 2) * 18;
   const title = locale === 'ar' ? item.title_ar : item.title_en;
+  const categoryLabel = getCategoryLabel(item.category, locale);
 
   return (
     <motion.div
@@ -67,31 +69,30 @@ const RailArtworkCard = React.memo(function RailArtworkCard({
         <div
           className={`h-3.5 w-2.5 rounded-full border-[1.5px] transition-colors duration-200 ${
             isHovered
-              ? 'border-[#121214] dark:border-white'
-              : 'border-neutral-500 dark:border-neutral-500'
+              ? 'border-[#686E4E] dark:border-[#D9A7B0]'
+              : 'border-[#8D9473] dark:border-[#8D9473]/70'
           }`}
         />
         <div
           style={{ height: `${wireHeight}px` }}
-          className="w-px bg-neutral-400/80 dark:bg-neutral-600"
+          className="w-px bg-[#8D9473]/80 dark:bg-[#8D9473]/60"
         />
         <div
-          className={`-mt-px bg-neutral-400 dark:bg-neutral-500 ${
-            isKeychain ? 'h-2.5 w-2.5 rounded-full' : 'h-2 w-5'
+          className={`-mt-px bg-[#8D9473] dark:bg-[#8D9473]/80 ${
+            isCompactPiece ? 'h-2.5 w-2.5 rounded-full' : 'h-2 w-5'
           }`}
         />
       </div>
 
-      {/* Pure Frameless 3D Artwork — GPU-composited transform & opacity */}
+      {/* Pure Frameless 3D Artwork — True Natural Colors (opacity always 1, zero wash/filter) */}
       <motion.button
         type="button"
         onClick={() => onSelect(idx)}
         aria-label={title}
         animate={{
           rotateY: isHovered ? 0 : restRotateY,
-          scale: isHovered ? 1.07 : isDimmed ? 0.96 : 1,
+          scale: isHovered ? 1.07 : isDimmed ? 0.97 : 1,
           y: isHovered ? -4 : 0,
-          opacity: isDimmed ? 0.72 : 1,
         }}
         whileTap={{ scale: 1.01 }}
         transition={{
@@ -102,17 +103,17 @@ const RailArtworkCard = React.memo(function RailArtworkCard({
         style={{
           transformOrigin: 'top center',
           transformStyle: 'preserve-3d',
-          willChange: 'transform, opacity',
+          willChange: 'transform',
           backfaceVisibility: 'hidden',
         }}
-        className={`relative -mt-px cursor-pointer overflow-hidden text-start focus:outline-none focus-visible:ring-1 focus-visible:ring-[#121214] ${
-          isKeychain
+        className={`relative -mt-px cursor-pointer overflow-hidden text-start focus:outline-none focus-visible:ring-1 focus-visible:ring-[#686E4E] ${
+          isCompactPiece
             ? 'h-[205px] w-[172px] rounded-md sm:h-[225px] sm:w-[190px]'
             : 'h-[245px] w-[215px] rounded-[2px] sm:h-[275px] sm:w-[242px]'
         } ${
           isPng
             ? 'bg-transparent'
-            : 'bg-white shadow-[0_20px_42px_-16px_rgba(0,0,0,0.22)] dark:bg-[#141417] dark:shadow-[0_24px_52px_-14px_rgba(0,0,0,0.82)]'
+            : 'bg-[#F5F1EB] shadow-[0_20px_42px_-16px_rgba(59,64,43,0.28)] dark:bg-[#1E211A] dark:shadow-[0_24px_52px_-14px_rgba(0,0,0,0.82)]'
         }`}
       >
         <Image
@@ -125,14 +126,14 @@ const RailArtworkCard = React.memo(function RailArtworkCard({
           sizes="(max-width: 640px) 220px, 260px"
           className={
             isPng
-              ? 'object-contain p-2 drop-shadow-[0_18px_24px_rgba(0,0,0,0.26)] dark:drop-shadow-[0_20px_30px_rgba(0,0,0,0.82)]'
-              : 'object-cover'
+              ? 'opacity-100 object-contain p-2 drop-shadow-[0_14px_20px_rgba(59,64,43,0.22)] dark:drop-shadow-[0_18px_26px_rgba(0,0,0,0.8)]'
+              : 'opacity-100 object-cover'
           }
         />
 
         {isSoldOut && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-            <span className="bg-white px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#121214]">
+          <div className="absolute end-2 top-2">
+            <span className="rounded-sm bg-[#686E4E] px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#F5F1EB] shadow-sm">
               {soldOutLabel}
             </span>
           </div>
@@ -147,14 +148,14 @@ const RailArtworkCard = React.memo(function RailArtworkCard({
           }}
           transition={{ duration: 0.16 }}
           style={{ willChange: 'transform, opacity' }}
-          className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent p-3.5 pt-10 text-white"
+          className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2B301E]/90 via-[#2B301E]/60 to-transparent p-3.5 pt-10 text-[#F5F1EB]"
         >
-          <div className="text-[10px] font-medium uppercase tracking-wider text-neutral-300">
-            {isKeychain ? keychainLabel : paintingLabel}
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D9A7B0]">
+            {categoryLabel}
           </div>
           <div className="mt-0.5 flex items-baseline justify-between gap-2">
             <h3 className="truncate text-sm font-bold">{title}</h3>
-            <span className="shrink-0 text-xs font-bold tabular-nums text-white">
+            <span className="shrink-0 text-xs font-bold tabular-nums text-[#F5F1EB]">
               {formatJod(item.price_jod, locale)}
             </span>
           </div>
@@ -165,11 +166,11 @@ const RailArtworkCard = React.memo(function RailArtworkCard({
       <motion.div
         animate={{
           scaleX: isHovered ? 1.12 : 0.78,
-          opacity: isHovered ? 0.28 : 0.14,
+          opacity: isHovered ? 0.24 : 0.12,
         }}
         transition={{ duration: 0.2 }}
         style={{ willChange: 'transform, opacity' }}
-        className="mt-5 h-2.5 w-32 rounded-full bg-black blur-md"
+        className="mt-5 h-2.5 w-32 rounded-full bg-[#3B402B] blur-md"
       />
     </motion.div>
   );
@@ -188,12 +189,15 @@ export const HangingRailGallery = React.memo(function HangingRailGallery() {
   const handleNavigateLightbox = useCallback((nextIdx: number) => setLightboxIndex(nextIdx), []);
 
   const railItems = useMemo<Product[]>(() => {
+    if (railFilter === 'sold_out') {
+      return products.filter((p) => isProductSoldOut(p));
+    }
     const featured = products
       .filter((p) => p.featured_on_rail)
       .sort((a, b) => (a.rail_order ?? 0) - (b.rail_order ?? 0));
     const source = featured.length > 0 ? featured : products.slice(0, 6);
     if (railFilter === 'all') return source;
-    return source.filter((p) => p.category === railFilter);
+    return products.filter((p) => p.category === railFilter && !isProductSoldOut(p));
   }, [products, railFilter]);
 
   const scrollRail = (direction: 'prev' | 'next') => {
@@ -208,28 +212,37 @@ export const HangingRailGallery = React.memo(function HangingRailGallery() {
   const ArrowIcon = locale === 'ar' ? ArrowUpLeft : ArrowUpRight;
 
   return (
-    <section className="relative overflow-hidden bg-[#f7f7f5] pb-14 pt-10 dark:bg-[#0d0d0f] sm:pt-14">
-      {/* Editorial Minimalist Header — zero floating pill badges */}
+    <section className="relative overflow-hidden bg-[#F5F1EB] pb-14 pt-8 dark:bg-[#161813] sm:pt-12">
+      {/* Editorial Warm Hero Header with Prominent "Special Items" Entrance Heading */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-6 border-b border-black/10 pb-8 dark:border-white/10 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-6 border-b border-[#686E4E]/20 pb-8 dark:border-[#D9A7B0]/15 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h1 className="text-3xl font-black leading-[1.15] tracking-tight text-[#121214] dark:text-[#f5f5f3] sm:text-4xl lg:text-[42px]">
-              {t.hero.title}
+            <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-[#D9A7B0] bg-[#D9A7B0]/20 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#686E4E] dark:border-[#D9A7B0]/50 dark:bg-[#D9A7B0]/15 dark:text-[#D9A7B0]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#686E4E] dark:bg-[#D9A7B0]" />
+              <span>Special Items</span>
+            </div>
+            <h1 className="text-3xl font-black leading-[1.15] tracking-tight text-[#686E4E] dark:text-[#F5F1EB] sm:text-4xl lg:text-[44px]">
+              Special Items
+              <span className="mt-1 block text-lg font-extrabold text-[#8D9473] dark:text-[#D9A7B0] sm:text-xl">
+                {t.hero.title}
+              </span>
             </h1>
-            <p className="mt-2.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 sm:text-base">
+            <p className="mt-2.5 text-sm font-medium text-[#686E4E]/80 dark:text-[#F5F1EB]/75 sm:text-base">
               {t.hero.subtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Minimal flat category tabs */}
-            <div className="flex items-center gap-1 border border-black/12 bg-white p-0.5 dark:border-white/15 dark:bg-[#141417]">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Warm category filter tabs */}
+            <div className="flex flex-wrap items-center gap-1 rounded-sm border border-[#D9A7B0]/50 bg-[#FBF9F5] p-1 dark:border-[#D9A7B0]/25 dark:bg-[#1E211A]">
               {(
                 [
-                  { id: 'all', label: t.hero.allRail },
-                  { id: 'ready_painting', label: t.nav.paintings },
-                  { id: 'keychain', label: t.nav.keychains },
-                ] as const
+                  { id: 'all' as const, label: t.hero.allRail },
+                  ...PRODUCT_CATEGORIES.map((c) => ({
+                    id: c.id,
+                    label: locale === 'ar' ? c.ar : c.en,
+                  })),
+                ]
               ).map((tab) => {
                 const active = railFilter === tab.id;
                 return (
@@ -237,10 +250,10 @@ export const HangingRailGallery = React.memo(function HangingRailGallery() {
                     key={tab.id}
                     type="button"
                     onClick={() => setRailFilter(tab.id)}
-                    className={`min-h-[44px] rounded-sm px-3.5 py-2 text-xs font-bold transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 ${
+                    className={`min-h-[44px] rounded-sm px-3 py-2 text-xs font-bold transition-colors sm:min-h-[34px] sm:py-1.5 ${
                       active
-                        ? 'bg-[#121214] text-white dark:bg-white dark:text-[#121214]'
-                        : 'text-neutral-600 hover:text-[#121214] dark:text-neutral-400 dark:hover:text-white'
+                        ? 'bg-[#686E4E] text-[#F5F1EB] dark:bg-[#8D9473] dark:text-[#161813]'
+                        : 'text-[#686E4E]/80 hover:bg-[#D9A7B0]/20 hover:text-[#686E4E] dark:text-[#F5F1EB]/75 dark:hover:text-[#F5F1EB]'
                     }`}
                   >
                     {tab.label}
@@ -251,7 +264,7 @@ export const HangingRailGallery = React.memo(function HangingRailGallery() {
 
             <Link
               href="/custom"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm bg-[#121214] px-4 py-2.5 text-xs font-bold text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-[#121214] sm:min-h-[36px] sm:py-2"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm bg-[#686E4E] px-4 py-2.5 text-xs font-bold text-[#F5F1EB] transition-opacity hover:opacity-90 dark:bg-[#D9A7B0] dark:text-[#161813] sm:min-h-[36px] sm:py-2"
             >
               <span>{t.hero.ctaCustom}</span>
               <ArrowIcon className="h-3.5 w-3.5" />
@@ -340,8 +353,6 @@ export const HangingRailGallery = React.memo(function HangingRailGallery() {
                 isDimmed={hoveredId !== null && hoveredId !== item.id}
                 restRotateY={restRotateY}
                 locale={locale}
-                keychainLabel={t.product.keychain}
-                paintingLabel={t.product.painting}
                 soldOutLabel={t.product.soldOut}
                 onHover={handleHover}
                 onSelect={handleSelect}

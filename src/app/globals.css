@@ -4,19 +4,27 @@
 
 @layer base {
   :root {
-    --studio-bg: #f7f7f5;
-    --studio-surface: #ffffff;
-    --studio-border: rgba(20, 20, 22, 0.1);
-    --studio-ink: #121214;
-    --studio-muted: #66666d;
+    --brand-cream: #F5F1EB;
+    --brand-olive: #8D9473;
+    --brand-olive-deep: #686E4E;
+    --brand-pink: #D9A7B0;
+    --studio-bg: #F5F1EB;
+    --studio-surface: #FBF9F5;
+    --studio-border: rgba(104, 110, 78, 0.18);
+    --studio-ink: #3B402B;
+    --studio-muted: #686E4E;
   }
 
   .dark {
-    --studio-bg: #0d0d0f;
-    --studio-surface: #141417;
-    --studio-border: rgba(255, 255, 255, 0.1);
-    --studio-ink: #f5f5f3;
-    --studio-muted: #9898a1;
+    --brand-cream: #F5F1EB;
+    --brand-olive: #8D9473;
+    --brand-olive-deep: #686E4E;
+    --brand-pink: #D9A7B0;
+    --studio-bg: #161813;
+    --studio-surface: #1E211A;
+    --studio-border: rgba(217, 167, 176, 0.16);
+    --studio-ink: #F5F1EB;
+    --studio-muted: #B6BCA1;
   }
 
   html {
@@ -128,4 +136,44 @@
     linear-gradient(-45deg, #27272d 25%, transparent 25%),
     linear-gradient(45deg, transparent 75%, #27272d 75%),
     linear-gradient(-45deg, transparent 75%, #27272d 75%);
+}
+
+/* Subtle GPU-composited botanical leaf sway along screen edges */
+@keyframes leaf-sway-left {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(3px, 10px, 0) rotate(3deg);
+  }
+}
+
+@keyframes leaf-sway-right {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(3deg);
+  }
+  50% {
+    transform: translate3d(-3px, -10px, 0) rotate(-3deg);
+  }
+}
+
+.animate-leaf-left {
+  animation: leaf-sway-left 11s ease-in-out infinite;
+  will-change: transform;
+  transform-origin: left center;
+}
+
+.animate-leaf-right {
+  animation: leaf-sway-right 13s ease-in-out infinite;
+  will-change: transform;
+  transform-origin: right center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-leaf-left,
+  .animate-leaf-right {
+    animation: none;
+  }
 }

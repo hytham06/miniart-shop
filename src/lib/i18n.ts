@@ -44,7 +44,7 @@ export const DICTIONARY = {
     },
     catalog: {
       heading: 'المعرض',
-      subheading: 'تسليم مجاني داخل جامعة اليرموك، وتوصيل بـ 2 د.أ لإربد وباقي المحافظات.',
+      subheading: 'تسليم مجاني داخل جامعة اليرموك، وتوصيل بـ 2.5 د.أ لإربد وباقي المحافظات.',
       searchPlaceholder: 'ابحث بالاسم...',
       allCategories: 'الكل',
       onlyAvailable: 'المتوفر فقط',
@@ -67,7 +67,7 @@ export const DICTIONARY = {
       yarmoukPickup: 'جامعة اليرموك (تسليم داخل الجامعة)',
       yarmoukPickupFee: '0 د.أ (مجاني)',
       jordanDelivery: 'إربد وباقي المحافظات',
-      jordanDeliveryFee: '2 د.أ (سعر موحّد)',
+      jordanDeliveryFee: '2.5 د.أ (سعر موحّد)',
       pickupGateLabel: 'البوابة / الكلية (اختياري)',
       pickupGatePlaceholder: 'مثال: البوابة الشمالية، كلية تكنولوجيا المعلومات...',
       pickupTimeLabel: 'الوقت المفضّل (اختياري)',
@@ -106,7 +106,7 @@ export const DICTIONARY = {
     custom: {
       title: 'اطلب لوحة مخصصة',
       subtitle:
-        'اكتب الاسم أو الفكرة، اختر المقاس، وأرفق صورة مرجعية إذا وجدت. تسليم مجاني داخل جامعة اليرموك أو توصيل بـ 2 د.أ لكل الأردن.',
+        'اكتب الاسم أو الفكرة، اختر النوع، وأرفق صورة مرجعية إذا وجدت. تسليم مجاني داخل جامعة اليرموك أو توصيل بـ 2.5 د.أ لكل الأردن.',
       stepArtwork: 'تفاصيل اللوحة',
       customTextLabel: 'الاسم أو الفكرة المطلوبة',
       customTextPlaceholder: 'مثال: سلمى • Salma أو وصف الشخصية',
@@ -240,7 +240,7 @@ export const DICTIONARY = {
     },
     catalog: {
       heading: 'Gallery',
-      subheading: 'Free pickup at Yarmouk University, or 2 JOD flat delivery across Jordan.',
+      subheading: 'Free pickup at Yarmouk University, or 2.5 JOD flat delivery across Jordan.',
       searchPlaceholder: 'Search artworks...',
       allCategories: 'All',
       onlyAvailable: 'In Stock Only',
@@ -263,7 +263,7 @@ export const DICTIONARY = {
       yarmoukPickup: 'Yarmouk University (On-Campus Pickup)',
       yarmoukPickupFee: '0 JOD (Free)',
       jordanDelivery: 'Irbid & All Jordan Governorates',
-      jordanDeliveryFee: '2 JOD (Flat Rate)',
+      jordanDeliveryFee: '2.5 JOD (Flat Rate)',
       pickupGateLabel: 'Campus Gate / College (Optional)',
       pickupGatePlaceholder: 'e.g. North Gate, IT College...',
       pickupTimeLabel: 'Preferred Time (Optional)',
@@ -302,7 +302,7 @@ export const DICTIONARY = {
     custom: {
       title: 'Order a Custom Painting',
       subtitle:
-        'Enter your name or idea, pick a canvas size, and attach an optional reference image. Free Yarmouk University pickup or 2 JOD delivery across Jordan.',
+        'Enter your name or idea, pick a style, and attach an optional reference image. Free Yarmouk University pickup or 2.5 JOD delivery across Jordan.',
       stepArtwork: 'Artwork Details',
       customTextLabel: 'Name or Idea',
       customTextPlaceholder: 'e.g. Salma or cartoon character description',

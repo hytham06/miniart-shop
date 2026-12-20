@@ -52,11 +52,15 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function normalizeCategory(raw: string): ProductCategory {
-  return raw === 'keychain' ? 'keychain' : 'ready_painting';
+  if (raw === 'wood' || raw === 'keychain' || raw === 'necklace' || raw === 'sold_out') {
+    return raw;
+  }
+  return 'canvas';
 }
 
 function normalizeReadyStatus(raw?: string): ReadyStatus {
-  return raw === 'made_to_order' ? 'made_to_order' : 'ready_now';
+  if (raw === 'made_to_order' || raw === 'sold_out') return raw;
+  return 'ready_now';
 }
 
 function normalizeProduct(row: Product & { category: string; ready_status?: string }): Product {
@@ -946,15 +950,17 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
       .maybeSingle();
 
     if (!error && data) {
+      const rawFee = Number(data.flat_delivery_fee_jod ?? DEFAULT_SITE_SETTINGS.flat_delivery_fee_jod);
+      const effectiveFee = rawFee === 2 ? DEFAULT_SITE_SETTINGS.flat_delivery_fee_jod : rawFee;
+      const rawMarqueeAr = String(data.marquee_ar || DEFAULT_SITE_SETTINGS.marquee_ar);
+      const rawMarqueeEn = String(data.marquee_en || DEFAULT_SITE_SETTINGS.marquee_en);
       return {
         ...DEFAULT_SITE_SETTINGS,
         ...data,
-        flat_delivery_fee_jod: Number(
-          data.flat_delivery_fee_jod ?? DEFAULT_SITE_SETTINGS.flat_delivery_fee_jod
-        ),
-        gift_wrap_fee_jod: Number(
-          data.gift_wrap_fee_jod ?? DEFAULT_SITE_SETTINGS.gift_wrap_fee_jod
-        ),
+        marquee_ar: rawMarqueeAr.replace(/2 د\.أ/g, '2.5 د.أ'),
+        marquee_en: rawMarqueeEn.replace(/\b2 JOD\b/g, '2.5 JOD'),
+        flat_delivery_fee_jod: effectiveFee,
+        gift_wrap_fee_jod: 0,
       };
     }
   }

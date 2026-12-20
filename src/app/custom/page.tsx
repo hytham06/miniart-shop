@@ -77,7 +77,7 @@ function CustomOrderContent() {
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
   const cliqNumber = settings.cliq_number || CLIQ_NUMBER_DEFAULT;
-  const flatFee = Number(settings.flat_delivery_fee_jod ?? 2);
+  const flatFee = Number(settings.flat_delivery_fee_jod ?? 2.5);
 
   useEffect(() => {
     const savedPhone = getSavedCustomerPhone();
@@ -324,10 +324,10 @@ function CustomOrderContent() {
         <h1 className="text-3xl font-black tracking-tight text-[#121214] dark:text-white">
           {t.custom.title}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
+        <p className="mt-2 max-w-2xl text-sm text-[#686E4E]/80 dark:text-[#F5F1EB]/75">
           {locale === 'ar'
-            ? 'اكتب الاسم أو الفكرة، اختر النوع، وأرفق صورة مرجعية إذا وجدت. تسليم مجاني داخل جامعة اليرموك أو توصيل بـ 2 د.أ لكل الأردن.'
-            : 'Enter your name or idea, choose the style, and attach an optional reference photo. Free Yarmouk University pickup or 2 JOD delivery across Jordan.'}
+            ? 'اكتب الاسم أو الفكرة، اختر النوع، وأرفق صورة مرجعية إذا وجدت. تسليم مجاني داخل جامعة اليرموك أو توصيل بـ 2.5 د.أ لكل الأردن.'
+            : 'Enter your name or idea, choose the style, and attach an optional reference photo. Free Yarmouk University pickup or 2.5 JOD delivery across Jordan.'}
         </p>
       </div>
 

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- MiniArt Shop (@miniartshop_) - Production Supabase PostgreSQL Schema & RLS
--- Location: Irbid, Jordan | Yarmouk University Free Pickup + 2 JOD All-Jordan
+-- Location: Irbid, Jordan | Yarmouk University Free Pickup + 2.5 JOD All-Jordan
 -- CliQ Number: 0790307251
 -- Run this entire script inside Supabase Dashboard -> SQL Editor.
 -- =============================================================================
@@ -40,8 +40,8 @@ create table if not exists public.products (
   title_en text not null,
   description_ar text not null default '',
   description_en text not null default '',
-  category text not null check (category in ('ready_painting', 'keychain')),
-  ready_status text not null default 'ready_now' check (ready_status in ('ready_now', 'made_to_order')),
+  category text not null check (category in ('canvas', 'wood', 'keychain', 'necklace', 'sold_out', 'ready_painting')),
+  ready_status text not null default 'ready_now' check (ready_status in ('ready_now', 'made_to_order', 'sold_out')),
   price_jod numeric(10, 2) not null check (price_jod >= 0),
   image_url text not null,
   gallery_urls text[] not null default '{}',
@@ -58,12 +58,12 @@ create table if not exists public.products (
 -- Safe migrations if upgrading from an earlier schema version
 alter table public.products add column if not exists ready_status text not null default 'ready_now';
 alter table public.products drop constraint if exists products_category_check;
-update public.products set category = 'ready_painting' where category = 'painting';
+update public.products set category = 'canvas' where category in ('painting', 'ready_painting');
 alter table public.products
-  add constraint products_category_check check (category in ('ready_painting', 'keychain'));
+  add constraint products_category_check check (category in ('canvas', 'wood', 'keychain', 'necklace', 'sold_out', 'ready_painting'));
 alter table public.products drop constraint if exists products_ready_status_check;
 alter table public.products
-  add constraint products_ready_status_check check (ready_status in ('ready_now', 'made_to_order'));
+  add constraint products_ready_status_check check (ready_status in ('ready_now', 'made_to_order', 'sold_out'));
 
 create index if not exists idx_products_category on public.products(category);
 create index if not exists idx_products_rail on public.products(featured_on_rail, rail_order);
@@ -210,10 +210,15 @@ create table if not exists public.site_settings (
 );
 
 alter table public.site_settings add column if not exists cliq_number text not null default '0790307251';
-alter table public.site_settings add column if not exists flat_delivery_fee_jod numeric(10, 2) not null default 2.00;
+alter table public.site_settings add column if not exists flat_delivery_fee_jod numeric(10, 2) not null default 2.50;
 alter table public.site_settings add column if not exists custom_turnaround_text text not null default '3 - 5 أيام عمل';
 alter table public.site_settings add column if not exists custom_turnaround_en text not null default '3 - 5 business days';
-update public.site_settings set gift_wrap_fee_jod = 0 where id = 'default';
+update public.site_settings
+set gift_wrap_fee_jod = 0,
+    flat_delivery_fee_jod = 2.50,
+    marquee_ar = replace(marquee_ar, '2 د.أ', '2.5 د.أ'),
+    marquee_en = replace(marquee_en, '2 JOD', '2.5 JOD')
+where id = 'default';
 
 -- -----------------------------------------------------------------------------
 -- 6b. Promo Codes, Gift Bundles & Customer Feedback / Bazaars Tables

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Share2, ShoppingBag, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { formatJod } from '@/lib/constants';
+import { formatJod, getCategoryLabel, isProductSoldOut } from '@/lib/constants';
 import type { Product, ProductVariant } from '@/types';
 
 interface ArtworkLightboxProps {
@@ -69,7 +69,7 @@ export function ArtworkLightbox({
     ? Number(product.price_jod) + Number(selectedVariant?.price_delta ?? 0)
     : 0;
 
-  const isInStock = Boolean(product && product.is_available && product.stock_count > 0);
+  const isInStock = Boolean(product && !isProductSoldOut(product));
   const isLastPiece = Boolean(product && isInStock && product.stock_count === 1);
 
   const handleAdd = () => {
@@ -156,7 +156,7 @@ export function ArtworkLightbox({
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
             transition={{ duration: 0.22 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-y-auto border border-black/15 bg-[#f7f7f5] shadow-2xl dark:border-white/15 dark:bg-[#121215] sm:rounded-sm md:grid-cols-12"
+            className="relative grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-y-auto border border-[#686E4E]/20 bg-[#F5F1EB] shadow-2xl dark:border-[#D9A7B0]/20 dark:bg-[#161813] sm:rounded-sm md:grid-cols-12"
           >
             {/* Top-end Controls: Share + Close */}
             <div className="absolute end-4 top-4 z-20 flex items-center gap-1.5">
@@ -189,8 +189,8 @@ export function ArtworkLightbox({
               </button>
             </div>
 
-            {/* Artwork Panel */}
-            <div className="relative flex flex-col items-center justify-center border-b border-black/10 bg-[#efefea] p-6 dark:border-white/10 dark:bg-[#0d0d0f] md:col-span-6 md:border-b-0 md:border-e md:p-10">
+            {/* Artwork Panel — True Natural Colors on Warm Cream */}
+            <div className="relative flex flex-col items-center justify-center border-b border-[#686E4E]/15 bg-[#F5F1EB] p-6 dark:border-[#D9A7B0]/15 dark:bg-[#1E211A] md:col-span-6 md:border-b-0 md:border-e md:p-10">
               <div className="relative aspect-square w-full max-w-[360px] overflow-hidden bg-transparent">
                 <Image
                   src={product.image_url}
@@ -200,15 +200,15 @@ export function ArtworkLightbox({
                   className={
                     product.image_url.split('?')[0].toLowerCase().endsWith('.png') ||
                     product.image_url.startsWith('data:image/png')
-                      ? 'object-contain p-4 drop-shadow-[0_18px_28px_rgba(0,0,0,0.22)] dark:drop-shadow-[0_22px_34px_rgba(0,0,0,0.75)]'
-                      : 'object-cover'
+                      ? 'opacity-100 object-contain p-4 drop-shadow-[0_14px_24px_rgba(59,64,43,0.2)] dark:drop-shadow-[0_20px_30px_rgba(0,0,0,0.75)]'
+                      : 'opacity-100 object-cover'
                   }
                   priority
                 />
                 {!isInStock && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/55">
-                    <span className="bg-white px-3 py-1 text-xs font-bold text-[#121214]">
-                      {locale === 'ar' ? 'نفدت — يمكن طلبها مجدداً' : 'Sold Out — Order Custom'}
+                  <div className="absolute end-3 top-3">
+                    <span className="rounded-sm bg-[#686E4E] px-3 py-1 text-xs font-bold text-[#F5F1EB] shadow-sm">
+                      {locale === 'ar' ? 'سولد اوت — يمكن طلبها مجدداً' : 'Sold Out — Order Custom'}
                     </span>
                   </div>
                 )}
@@ -250,15 +250,15 @@ export function ArtworkLightbox({
             {/* Product Details */}
             <div className="flex flex-col justify-between p-6 pt-14 md:col-span-6 md:p-8 md:pt-14">
               <div>
-                <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
-                  <span>
-                    {product.category === 'ready_painting' ? t.product.painting : t.product.keychain}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold text-[#8D9473] dark:text-[#D9A7B0]">
+                  <span>{getCategoryLabel(product.category, locale)}</span>
                   <span>•</span>
                   <span>
                     {product.ready_status === 'made_to_order'
                       ? t.product.madeToOrder
-                      : t.product.readyNow}
+                      : product.ready_status === 'sold_out'
+                        ? t.product.soldOut
+                        : t.product.readyNow}
                   </span>
                   <span>•</span>
                   {!isInStock ? (

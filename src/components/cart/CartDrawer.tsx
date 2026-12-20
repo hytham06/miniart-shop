@@ -98,7 +98,7 @@ function CartDrawerContent() {
 
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
   const cliqNumber = settings.cliq_number || CLIQ_NUMBER_DEFAULT;
-  const flatFee = Number(settings.flat_delivery_fee_jod ?? 2);
+  const flatFee = Number(settings.flat_delivery_fee_jod ?? 2.5);
 
   useEffect(() => {
     if (!cartOpen) return;
@@ -371,7 +371,7 @@ function CartDrawerContent() {
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         style={{ willChange: 'transform' }}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-md flex-col border-s border-black/15 bg-[#f7f7f5] shadow-2xl dark:border-white/15 dark:bg-[#0f0f12]"
+        className="flex h-full w-full max-w-md flex-col border-s border-[#686E4E]/20 bg-[#F5F1EB] shadow-2xl dark:border-[#D9A7B0]/20 dark:bg-[#161813]"
       >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-black/10 px-5 py-4 dark:border-white/10">

@@ -1,157 +1,118 @@
 import React from 'react';
 
+interface FallingLeafSpec {
+  id: string;
+  left: string;
+  size: number;
+  color: string;
+  opacity: number;
+  duration: string;
+  delay: string;
+  variant: 'a' | 'b';
+  shape: 0 | 1 | 2;
+  mobile?: boolean;
+}
+
+const FALLING_LEAVES: FallingLeafSpec[] = [
+  // Left edge (1% - 12%)
+  { id: 'l1', left: '2%', size: 22, color: '#8D9473', opacity: 0.34, duration: '13s', delay: '-2s', variant: 'a', shape: 0, mobile: true },
+  { id: 'l2', left: '6%', size: 18, color: '#686E4E', opacity: 0.28, duration: '16s', delay: '-9s', variant: 'b', shape: 1 },
+  { id: 'l3', left: '10%', size: 24, color: '#D9A7B0', opacity: 0.36, duration: '14.5s', delay: '-5s', variant: 'a', shape: 2 },
+  { id: 'l4', left: '4%', size: 16, color: '#8D9473', opacity: 0.25, duration: '18s', delay: '-13s', variant: 'b', shape: 0 },
+  { id: 'l5', left: '11.5%', size: 20, color: '#686E4E', opacity: 0.3, duration: '12s', delay: '-7s', variant: 'a', shape: 1, mobile: true },
+  { id: 'l6', left: '7.5%', size: 19, color: '#D9A7B0', opacity: 0.26, duration: '19s', delay: '-15s', variant: 'b', shape: 2 },
+
+  // Right edge (87% - 97%)
+  { id: 'r1', left: '95%', size: 22, color: '#686E4E', opacity: 0.32, duration: '14s', delay: '-3s', variant: 'b', shape: 0, mobile: true },
+  { id: 'r2', left: '91%', size: 19, color: '#8D9473', opacity: 0.36, duration: '17s', delay: '-11s', variant: 'a', shape: 1 },
+  { id: 'r3', left: '87.5%', size: 23, color: '#D9A7B0', opacity: 0.34, duration: '13.5s', delay: '-6s', variant: 'b', shape: 2 },
+  { id: 'r4', left: '93.5%', size: 16, color: '#8D9473', opacity: 0.24, duration: '19.5s', delay: '-16s', variant: 'a', shape: 0 },
+  { id: 'r5', left: '89%', size: 20, color: '#686E4E', opacity: 0.3, duration: '11.5s', delay: '-8s', variant: 'b', shape: 1, mobile: true },
+  { id: 'r6', left: '96.5%', size: 18, color: '#D9A7B0', opacity: 0.28, duration: '15.5s', delay: '-12s', variant: 'a', shape: 2 },
+];
+
+function LeafSvg({ shape, color, size }: { shape: 0 | 1 | 2; color: string; size: number }) {
+  if (shape === 0) {
+    // Minimalist olive leaf
+    return (
+      <svg width={size} height={size * 1.4} viewBox="0 0 24 34" fill="none">
+        <path
+          d="M12 2 C19 8, 21 19, 12 31 C3 19, 5 8, 12 2 Z"
+          fill={color}
+          fillOpacity="0.85"
+        />
+        <path
+          d="M12 5 L12 32"
+          stroke={color}
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (shape === 1) {
+    // Slender curved botanical leaf
+    return (
+      <svg width={size} height={size * 1.35} viewBox="0 0 24 32" fill="none">
+        <path
+          d="M15 2 C21 9, 19 21, 9 30 C4 20, 7 9, 15 2 Z"
+          fill={color}
+          fillOpacity="0.8"
+        />
+        <path
+          d="M14 6 C13 14, 11 22, 9 30"
+          stroke={color}
+          strokeWidth="1.1"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  // Soft rounded petal leaf
+  return (
+    <svg width={size} height={size * 1.2} viewBox="0 0 24 28" fill="none">
+      <path
+        d="M12 2 C20 6, 22 17, 12 26 C2 17, 4 6, 12 2 Z"
+        fill={color}
+        fillOpacity="0.78"
+      />
+      <path
+        d="M12 6 L12 25"
+        stroke={color}
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /**
- * Delicate minimalist SVG botanical leaf sprigs along the left and right edges.
- * Uses GPU-only CSS transform animations, pointer-events-none, low opacity,
- * and hides automatically on narrow mobile screens (< 640px) for clarity & speed.
+ * Lightweight, GPU-friendly continuous falling botanical leaves along
+ * the left (0%-14%) and right (86%-100%) edges of the viewport.
  */
 export function BotanicalEdgeLeaves() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-10 hidden overflow-hidden sm:block"
+      className="pointer-events-none fixed inset-0 z-10 overflow-hidden"
     >
-      {/* Top-Left Botanical Sprig */}
-      <svg
-        viewBox="0 0 120 260"
-        fill="none"
-        className="animate-leaf-left absolute -left-3 top-24 h-56 w-28 text-[#8D9473] opacity-[0.2] dark:text-[#8D9473] dark:opacity-[0.14] lg:h-64 lg:w-32"
-      >
-        <path
-          d="M8 250 C22 185, 36 120, 62 24"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M28 190 C54 176, 76 164, 88 142 C64 146, 44 160, 28 190 Z"
-          fill="currentColor"
-          fillOpacity="0.45"
-          stroke="currentColor"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M36 146 C14 134, 6 112, 8 92 C24 104, 34 122, 36 146 Z"
-          fill="currentColor"
-          fillOpacity="0.35"
-          stroke="currentColor"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M46 108 C72 96, 94 82, 104 60 C80 66, 60 80, 46 108 Z"
-          fill="#686E4E"
-          fillOpacity="0.4"
-          stroke="currentColor"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M54 64 C38 50, 34 30, 40 12 C52 24, 58 44, 54 64 Z"
-          fill="#D9A7B0"
-          fillOpacity="0.55"
-          stroke="currentColor"
-          strokeWidth="1.1"
-        />
-      </svg>
-
-      {/* Bottom-Left Soft Leaf */}
-      <svg
-        viewBox="0 0 100 180"
-        fill="none"
-        style={{ animationDelay: '-4.5s' }}
-        className="animate-leaf-left absolute -left-2 bottom-20 h-40 w-24 text-[#686E4E] opacity-[0.16] dark:opacity-[0.12]"
-      >
-        <path
-          d="M6 170 C20 124, 38 78, 66 18"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M26 128 C52 118, 72 106, 82 86 C60 90, 40 104, 26 128 Z"
-          fill="currentColor"
-          fillOpacity="0.4"
-          stroke="currentColor"
-          strokeWidth="1.1"
-        />
-        <path
-          d="M42 82 C24 68, 18 50, 22 32 C36 44, 44 62, 42 82 Z"
-          fill="#8D9473"
-          fillOpacity="0.45"
-          stroke="currentColor"
-          strokeWidth="1.1"
-        />
-      </svg>
-
-      {/* Top-Right Botanical Sprig */}
-      <svg
-        viewBox="0 0 120 260"
-        fill="none"
-        className="animate-leaf-right absolute -right-3 top-32 h-56 w-28 text-[#686E4E] opacity-[0.2] dark:text-[#8D9473] dark:opacity-[0.14] lg:h-64 lg:w-32"
-      >
-        <path
-          d="M112 250 C98 185, 84 120, 58 24"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M92 190 C66 176, 44 164, 32 142 C56 146, 76 160, 92 190 Z"
-          fill="currentColor"
-          fillOpacity="0.42"
-          stroke="currentColor"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M84 146 C106 134, 114 112, 112 92 C96 104, 86 122, 84 146 Z"
-          fill="currentColor"
-          fillOpacity="0.32"
-          stroke="currentColor"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M74 108 C48 96, 26 82, 16 60 C40 66, 60 80, 74 108 Z"
-          fill="#8D9473"
-          fillOpacity="0.45"
-          stroke="currentColor"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M66 64 C82 50, 86 30, 80 12 C68 24, 62 44, 66 64 Z"
-          fill="#D9A7B0"
-          fillOpacity="0.55"
-          stroke="currentColor"
-          strokeWidth="1.1"
-        />
-      </svg>
-
-      {/* Bottom-Right Soft Leaf */}
-      <svg
-        viewBox="0 0 100 180"
-        fill="none"
-        style={{ animationDelay: '-6s' }}
-        className="animate-leaf-right absolute -right-2 bottom-24 h-40 w-24 text-[#8D9473] opacity-[0.16] dark:opacity-[0.12]"
-      >
-        <path
-          d="M94 170 C80 124, 62 78, 34 18"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M74 128 C48 118, 28 106, 18 86 C40 90, 60 104, 74 128 Z"
-          fill="currentColor"
-          fillOpacity="0.4"
-          stroke="currentColor"
-          strokeWidth="1.1"
-        />
-        <path
-          d="M58 82 C76 68, 82 50, 78 32 C64 44, 56 62, 58 82 Z"
-          fill="#686E4E"
-          fillOpacity="0.4"
-          stroke="currentColor"
-          strokeWidth="1.1"
-        />
-      </svg>
+      {FALLING_LEAVES.map((leaf) => (
+        <span
+          key={leaf.id}
+          style={{
+            left: leaf.left,
+            top: 0,
+            opacity: leaf.opacity,
+            animationDuration: leaf.duration,
+            animationDelay: leaf.delay,
+          }}
+          className={`absolute ${
+            leaf.variant === 'a' ? 'leaf-fall-a' : 'leaf-fall-b'
+          } ${leaf.mobile ? 'block' : 'hidden sm:block'}`}
+        >
+          <LeafSvg shape={leaf.shape} color={leaf.color} size={leaf.size} />
+        </span>
+      ))}
     </div>
   );
 }

@@ -138,42 +138,61 @@
     linear-gradient(-45deg, transparent 75%, #27272d 75%);
 }
 
-/* Subtle GPU-composited botanical leaf sway along screen edges */
-@keyframes leaf-sway-left {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(-3deg);
+/* Continuous GPU-composited falling botanical leaves along screen edges */
+@keyframes leaf-fall-a {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(16px, 20vh, 0) rotate(68deg);
   }
   50% {
-    transform: translate3d(3px, 10px, 0) rotate(3deg);
+    transform: translate3d(-12px, 50vh, 0) rotate(145deg);
+  }
+  75% {
+    transform: translate3d(14px, 80vh, 0) rotate(215deg);
+  }
+  100% {
+    transform: translate3d(-6px, 110vh, 0) rotate(290deg);
   }
 }
 
-@keyframes leaf-sway-right {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(3deg);
+@keyframes leaf-fall-b {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(-16px, 20vh, 0) rotate(-65deg);
   }
   50% {
-    transform: translate3d(-3px, -10px, 0) rotate(-3deg);
+    transform: translate3d(12px, 50vh, 0) rotate(-140deg);
+  }
+  75% {
+    transform: translate3d(-14px, 80vh, 0) rotate(-210deg);
+  }
+  100% {
+    transform: translate3d(8px, 110vh, 0) rotate(-285deg);
   }
 }
 
-.animate-leaf-left {
-  animation: leaf-sway-left 11s ease-in-out infinite;
+.leaf-fall-a {
+  animation-name: leaf-fall-a;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
   will-change: transform;
-  transform-origin: left center;
 }
 
-.animate-leaf-right {
-  animation: leaf-sway-right 13s ease-in-out infinite;
+.leaf-fall-b {
+  animation-name: leaf-fall-b;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
   will-change: transform;
-  transform-origin: right center;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-leaf-left,
-  .animate-leaf-right {
+  .leaf-fall-a,
+  .leaf-fall-b {
     animation: none;
+    display: none;
   }
 }

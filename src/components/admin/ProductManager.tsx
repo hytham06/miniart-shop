@@ -33,7 +33,54 @@ import {
 } from '@/lib/store-service';
 import { productFormSchema } from '@/lib/validators';
 import type { Product, ProductCategory, ProductVariant, ReadyStatus } from '@/types';
-import { ProductImageEditorModal } from './ProductImageEditorModal';
+import { ProductImageEditorModal, type RemovalMode } from './ProductImageEditorModal';
+
+function categoryToRemovalMode(cat: ProductCategory): RemovalMode {
+  if (cat === 'wood' || cat === 'keychain' || cat === 'necklace') return cat;
+  return 'canvas';
+}
+
+const REMOVAL_MODE_OPTIONS: Array<{
+  id: RemovalMode;
+  ar: string;
+  en: string;
+  padding: number;
+  hintAr: string;
+  hintEn: string;
+}> = [
+  {
+    id: 'canvas',
+    ar: 'لوحات كانفس',
+    en: 'Canvas',
+    padding: 0.025,
+    hintAr: 'يحافظ على اللوحة مع إطارها الخارجي ويزيل الخلفية خلفها فقط.',
+    hintEn: 'Keeps painting artwork and outer canvas frame intact; removes wall/background.',
+  },
+  {
+    id: 'wood',
+    ar: 'خشب',
+    en: 'Wood',
+    padding: 0.05,
+    hintAr: 'يحافظ على حواف القطعة الخشبية وألوانها الطبيعية دون قص زائد.',
+    hintEn: 'Preserves wooden silhouette, edges, and warm natural grain.',
+  },
+  {
+    id: 'keychain',
+    ar: 'ميداليات',
+    en: 'Keychain',
+    padding: 0.04,
+    hintAr: 'يعزل الميدالية مع الحلقة والحبل ويزيل اليد أو الستاند (مع أداة تنظيف دقيقة).',
+    hintEn: 'Isolates charm + ring/cord and strips stands/hands with fine erase tool.',
+  },
+  {
+    id: 'necklace',
+    ar: 'سناسيل',
+    en: 'Necklace',
+    padding: 0.04,
+    hintAr: 'يعزل السنسال والحبل فقط ويساعدك على مسح الرقبة أو الستاند بدقة.',
+    hintEn: 'Isolates pendant + chain/cord with fine brush to clear neck/display bust.',
+  },
+];
 
 interface ProductManagerProps {
   products: Product[];
@@ -137,6 +184,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
 
   // Original + Automatic Background Removal + Manual Editor state
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
+  const [removalMode, setRemovalMode] = useState<RemovalMode>('canvas');
   const [useOriginalImage, setUseOriginalImage] = useState(false);
   const [originalFile, setOriginalFile] = useState<File | null>(null);
   const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
@@ -197,6 +245,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
     setDescAr('');
     setDescEn('');
     setCategory(targetCategory);
+    setRemovalMode(categoryToRemovalMode(targetCategory));
     setReadyStatus(targetCategory === 'sold_out' ? 'sold_out' : 'ready_now');
     setPriceJod(targetCategory === 'keychain' || targetCategory === 'necklace' ? '4' : '15');
     setDimensions('');
@@ -220,6 +269,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
     setDescAr(p.description_ar);
     setDescEn(p.description_en);
     setCategory(p.category);
+    setRemovalMode(categoryToRemovalMode(p.category));
     setReadyStatus(p.ready_status ?? 'ready_now');
     setPriceJod(String(p.price_jod));
     setDimensions(p.dimensions || '');
@@ -239,7 +289,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
     setModalOpen(false);
   };
 
-  const runBackgroundRemoval = async (sourceFile: File) => {
+  const runBackgroundRemoval = async (sourceFile: File, mode: RemovalMode = removalMode) => {
     setRemovingBg(true);
     setBgProgress(null);
     setBgWarning(null);
@@ -259,7 +309,8 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
           output: { format: 'image/png', quality: 1 },
           progress: progressCb,
         });
-      } catch {
+      } catch (primaryErr) {
+        console.warn('ISNet primary model failed, trying isnet_fp16:', primaryErr);
         // Fallback to fp16 model on memory-constrained browsers
         resultBlob = await removeBackground(sourceFile, {
           model: 'isnet_fp16',
@@ -275,8 +326,10 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
         return rawUrl;
       });
 
-      // Auto-trim empty transparent padding (~5% margin) for crisp centered display on the rail
-      const trimmedBlob = await trimTransparentBlob(resultBlob, 0.05);
+      // Auto-trim transparent padding tuned to the selected category mode
+      const modePadding =
+        REMOVAL_MODE_OPTIONS.find((m) => m.id === mode)?.padding ?? 0.05;
+      const trimmedBlob = await trimTransparentBlob(resultBlob, modePadding);
       const baseName = sourceFile.name.replace(/\.[^.]+$/, '') || 'product';
       const pngFile = new File([trimmedBlob], `${baseName}-cutout.png`, {
         type: 'image/png',
@@ -293,7 +346,8 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
       });
       setEditedAlreadyUploaded(false);
       setUseOriginalImage(false);
-    } catch {
+    } catch (err) {
+      console.error('BG removal failed:', err);
       setBgWarning(
         locale === 'ar'
           ? 'تعذرت إزالة الخلفية تلقائياً على هذا المتصفح — تم اعتماد الصورة الأصلية.'
@@ -779,7 +833,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
                       onChange={(next) => {
                         setAutoRemoveBg(next);
                         if (next && originalFile && !cutoutFile && !editedPreviewUrl) {
-                          runBackgroundRemoval(originalFile);
+                          runBackgroundRemoval(originalFile, removalMode);
                         } else if (!next) {
                           setUseOriginalImage(true);
                         } else if (next && (cutoutFile || editedPreviewUrl)) {
@@ -788,6 +842,42 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
                       }}
                     />
                   </div>
+                </div>
+
+                {/* Category-Specific Removal Mode Selector */}
+                <div className="rounded-sm border border-[#686E4E]/20 bg-[#FBF9F5] p-2.5 dark:border-[#D9A7B0]/20 dark:bg-[#1E211A]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-[#686E4E] dark:text-[#F5F1EB]">
+                      {locale === 'ar' ? 'وضع العزل / Removal Mode:' : 'Removal Mode:'}
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {REMOVAL_MODE_OPTIONS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          disabled={removingBg}
+                          onClick={() => {
+                            setRemovalMode(m.id);
+                            if (autoRemoveBg && originalFile) {
+                              runBackgroundRemoval(originalFile, m.id);
+                            }
+                          }}
+                          className={`rounded-sm border px-2.5 py-1 text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                            removalMode === m.id
+                              ? 'border-[#686E4E] bg-[#686E4E] text-[#F5F1EB] dark:border-[#8D9473] dark:bg-[#8D9473] dark:text-[#161813]'
+                              : 'border-[#686E4E]/20 bg-white text-[#686E4E] hover:border-[#D9A7B0] dark:border-[#D9A7B0]/20 dark:bg-[#161813] dark:text-[#F5F1EB]'
+                          }`}
+                        >
+                          {locale === 'ar' ? m.ar : m.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#686E4E]/80 dark:text-[#F5F1EB]/75">
+                    {locale === 'ar'
+                      ? REMOVAL_MODE_OPTIONS.find((m) => m.id === removalMode)?.hintAr
+                      : REMOVAL_MODE_OPTIONS.find((m) => m.id === removalMode)?.hintEn}
+                  </p>
                 </div>
 
                 <input
@@ -1274,6 +1364,7 @@ export function ProductManager({ products, onRefresh }: ProductManagerProps) {
           originalSrc={editorOriginalSrc}
           fileNameBase={originalFile?.name || titleEn || titleAr || 'product'}
           locale={locale}
+          removalMode={removalMode}
           onClose={() => setEditorOpen(false)}
           onSave={handleEditorSave}
         />

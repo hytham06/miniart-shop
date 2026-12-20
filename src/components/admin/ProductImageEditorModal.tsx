@@ -16,6 +16,8 @@ import {
   loadImageElement,
 } from '@/lib/image-editor-utils';
 
+export type RemovalMode = 'canvas' | 'wood' | 'keychain' | 'necklace';
+
 type ToolMode = 'crop' | 'erase' | 'restore';
 type AspectPreset = 'free' | '1:1' | '4:5';
 type CropHandle = 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'new';
@@ -38,9 +40,33 @@ interface ProductImageEditorModalProps {
   originalSrc: string;
   fileNameBase: string;
   locale: 'ar' | 'en';
+  removalMode?: RemovalMode;
   onClose: () => void;
   onSave: (editedFile: File) => Promise<void> | void;
 }
+
+const MODE_HINTS: Record<RemovalMode, { ar: string; en: string; padding: number }> = {
+  canvas: {
+    ar: 'وضع لوحات الكانفس: حافظ على اللوحة وإطارها الخارجي — يمكنك استخدام «استرجاع» لإعادة أي حافة مقصوصة أو «إبقاء الإطار فقط».',
+    en: 'Canvas mode: keep the artwork and outer frame intact — use Restore Brush for clipped edges or Crop Rectangle.',
+    padding: 0.025,
+  },
+  wood: {
+    ar: 'وضع الخشب: حافظ على شكل القطعة الخشبية وألوانها الطبيعية مع قص تلقائي للهوامش الشفافة.',
+    en: 'Wood mode: preserve the wood silhouette and natural grain with free crop and soft erase/restore brushes.',
+    padding: 0.05,
+  },
+  keychain: {
+    ar: 'تنظيف الحبل/الستاند: استخدم الممحاة الدقيقة لمسح الستاند أو اليد مع إبقاء الميدالية والحلقة/الحبل.',
+    en: 'Keychain cleanup: use the fine Erase Brush to remove stands or hands while keeping the charm and ring/cord.',
+    padding: 0.04,
+  },
+  necklace: {
+    ar: 'استخدم الممحاة لمسح الرقبة أو الستاند مع إبقاء السنسال والحبل.',
+    en: 'Necklace cleanup: use the fine Erase Brush to remove the neck or display bust while keeping the pendant and chain.',
+    padding: 0.04,
+  },
+};
 
 const MAX_CANVAS_EDGE = 1600;
 const MAX_HISTORY = 15;
@@ -62,6 +88,7 @@ export function ProductImageEditorModal({
   originalSrc,
   fileNameBase,
   locale,
+  removalMode = 'canvas',
   onClose,
   onSave,
 }: ProductImageEditorModalProps) {
@@ -168,8 +195,19 @@ export function ProductImageEditorModal({
       setLoading(true);
       setLoadError(null);
       setSaveError(null);
-      setTool('crop');
-      setAspectPreset('free');
+      if (removalMode === 'keychain' || removalMode === 'necklace') {
+        setTool('erase');
+        setAspectPreset('free');
+        setBrushSize(removalMode === 'necklace' ? 18 : 22);
+      } else if (removalMode === 'canvas') {
+        setTool('crop');
+        setAspectPreset('1:1');
+        setBrushSize(32);
+      } else {
+        setTool('crop');
+        setAspectPreset('free');
+        setBrushSize(30);
+      }
       setCropRect({ x: 0, y: 0, w: 1, h: 1 });
       setCropDirty(false);
       historyRef.current = [];
@@ -628,8 +666,9 @@ export function ProductImageEditorModal({
       const finalCanvas = workCanvasRef.current;
       if (!finalCanvas) throw new Error('Canvas unavailable');
 
-      // Export trimmed lossless transparent PNG (~5% margin around subject)
-      const editedFile = await canvasToPngFile(finalCanvas, fileNameBase, true, 0.05);
+      // Export trimmed lossless transparent PNG with mode-tuned padding
+      const padRatio = MODE_HINTS[removalMode]?.padding ?? 0.05;
+      const editedFile = await canvasToPngFile(finalCanvas, fileNameBase, true, padRatio);
       await onSave(editedFile);
       onClose();
     } catch (err) {
@@ -660,15 +699,13 @@ export function ProductImageEditorModal({
         className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-sm border border-black/15 bg-[#f7f7f5] shadow-2xl dark:border-white/15 dark:bg-[#121215]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-black/10 px-4 py-3 dark:border-white/10 sm:px-5">
+        <div className="flex items-center justify-between border-b border-[#686E4E]/15 px-4 py-3 dark:border-white/10 sm:px-5">
           <div>
-            <h3 className="text-sm font-black text-[#121214] dark:text-white">
+            <h3 className="text-sm font-black text-[#686E4E] dark:text-[#F5F1EB]">
               {locale === 'ar' ? 'تعديل وقص صورة المنتج' : 'Edit & Crop Product Image'}
             </h3>
-            <p className="mt-0.5 text-[11px] text-neutral-500">
-              {locale === 'ar'
-                ? 'قص حول اللوحة أو الميدالية، امسح أي زوائد (مثل الرقبة أو الخلفية)، أو استرجع أجزاء اللوحة المفقودة.'
-                : 'Crop tightly around the painting or keychain, erase unwanted leftovers, or restore clipped areas.'}
+            <p className="mt-1 rounded-sm border border-[#D9A7B0]/50 bg-[#D9A7B0]/15 px-2.5 py-1 text-[11px] font-semibold text-[#3B402B] dark:border-[#D9A7B0]/30 dark:bg-[#D9A7B0]/10 dark:text-[#F5F1EB]">
+              {locale === 'ar' ? MODE_HINTS[removalMode].ar : MODE_HINTS[removalMode].en}
             </p>
           </div>
           <button
@@ -718,7 +755,9 @@ export function ProductImageEditorModal({
               className={`inline-flex h-9 items-center gap-1.5 rounded-sm border px-3 text-xs font-bold transition-colors ${
                 tool === 'restore'
                   ? 'border-emerald-600 bg-emerald-600 text-white'
-                  : 'border-black/15 text-neutral-700 hover:border-emerald-500 dark:border-white/15 dark:text-neutral-200'
+                  : removalMode === 'canvas'
+                    ? 'border-emerald-600/60 bg-emerald-600/10 text-emerald-800 hover:border-emerald-600 dark:text-emerald-300'
+                    : 'border-black/15 text-neutral-700 hover:border-emerald-500 dark:border-white/15 dark:text-neutral-200'
               }`}
             >
               <Paintbrush className="h-3.5 w-3.5" />
@@ -771,13 +810,26 @@ export function ProductImageEditorModal({
                     onClick={() => handleSelectAspect(preset.id)}
                     className={`rounded-sm border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       aspectPreset === preset.id
-                        ? 'border-[#121214] bg-[#121214] text-white dark:border-white dark:bg-white dark:text-[#121214]'
-                        : 'border-black/15 bg-white text-neutral-700 hover:border-[#121214] dark:border-white/15 dark:bg-[#18181c] dark:text-neutral-200'
+                        ? 'border-[#686E4E] bg-[#686E4E] text-[#F5F1EB] dark:border-white dark:bg-white dark:text-[#121214]'
+                        : 'border-black/15 bg-white text-neutral-700 hover:border-[#686E4E] dark:border-white/15 dark:bg-[#18181c] dark:text-neutral-200'
                     }`}
                   >
                     {locale === 'ar' ? preset.ar : preset.en}
                   </button>
                 ))}
+                {removalMode === 'canvas' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAspectPreset('free');
+                      setCropRect({ x: 0.06, y: 0.06, w: 0.88, h: 0.88 });
+                      setCropDirty(true);
+                    }}
+                    className="rounded-sm border border-[#D9A7B0] bg-[#D9A7B0]/20 px-2.5 py-1 text-[11px] font-bold text-[#686E4E] transition-colors hover:bg-[#D9A7B0]/35 dark:text-[#F5F1EB]"
+                  >
+                    {locale === 'ar' ? 'إبقاء الإطار فقط (Crop Rectangle)' : 'Keep Frame Only (Crop Rectangle)'}
+                  </button>
+                )}
               </div>
 
               <button
@@ -799,12 +851,12 @@ export function ProductImageEditorModal({
                 <input
                   id="editor-brush-size"
                   type="range"
-                  min={8}
+                  min={4}
                   max={120}
                   step={2}
                   value={brushSize}
                   onChange={(e) => setBrushSize(Number(e.target.value))}
-                  className="h-1.5 w-36 cursor-pointer accent-[#121214] dark:accent-white sm:w-48"
+                  className="h-1.5 w-36 cursor-pointer accent-[#686E4E] dark:accent-[#D9A7B0] sm:w-48"
                 />
                 <span className="w-10 text-[11px] font-bold tabular-nums text-neutral-600 dark:text-neutral-300">
                   {brushSize}px

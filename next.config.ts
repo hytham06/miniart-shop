@@ -2,11 +2,11 @@ import type { NextConfig } from 'next';
 
 const cspHeader = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.supabase.co",
+  "img-src 'self' https://*.supabase.co blob: data:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://staticimgly.com https://*.imgly.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://staticimgly.com https://*.staticimgly.com https://*.imgly.com https://cdn.jsdelivr.net https://unpkg.com blob: data:",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

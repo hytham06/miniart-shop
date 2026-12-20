@@ -175,6 +175,9 @@ export function validateImageFile(file: File): string | null {
 export async function verifyAdminSession(): Promise<{ authorized: boolean; email: string | null }> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) {
+    if (process.env.NODE_ENV === 'production') {
+      return { authorized: false, email: null };
+    }
     const demoSigned =
       typeof window !== 'undefined' &&
       window.sessionStorage.getItem('miniart_demo_admin') === '1';
@@ -474,7 +477,11 @@ export async function uploadImageToStorage(
   const supabase = getSupabaseBrowserClient();
   if (supabase) {
     const ext = file.name.split('.').pop()?.toLowerCase()?.replace(/[^a-z0-9]/g, '') || 'jpg';
-    const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const randomId =
+      typeof globalThis !== 'undefined' && globalThis.crypto?.randomUUID
+        ? globalThis.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const filePath = `${randomId}.${ext}`;
     const { error } = await supabase.storage.from(bucket).upload(filePath, file, {
       cacheControl: '3600',
       upsert: false,

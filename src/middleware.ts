@@ -7,6 +7,12 @@ export async function middleware(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key || !url.startsWith('http') || url.includes('your-project-id')) {
+    // Fail-closed in production so misconfigured env vars can never expose /admin
+    if (process.env.NODE_ENV === 'production' && request.nextUrl.pathname !== '/admin/login') {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = '/admin/login';
+      return NextResponse.redirect(loginUrl);
+    }
     return NextResponse.next();
   }
 

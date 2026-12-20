@@ -75,7 +75,7 @@ export default function AdminLoginPage() {
   };
 
   const handleLocalPreviewLogin = () => {
-    if (supabaseReady) return;
+    if (supabaseReady || process.env.NODE_ENV === 'production') return;
     window.sessionStorage.setItem('miniart_demo_admin', '1');
     router.replace('/admin');
   };

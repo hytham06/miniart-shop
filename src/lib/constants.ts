@@ -197,6 +197,18 @@ export function syntheticEmailToPhone(email?: string | null): string | null {
 
 export function generateOrderCode(prefix: 'MA' | 'MAC'): string {
   const year = new Date().getFullYear();
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `${prefix}-${year}-${rand}`;
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const bytes = new Uint8Array(8);
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let token = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    token += alphabet[bytes[i] % alphabet.length];
+  }
+  return `${prefix}-${year}-${token}`;
 }

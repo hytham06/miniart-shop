@@ -338,8 +338,33 @@ set search_path = public
 as $$
 declare
   v_phone text := public.normalize_jordan_phone(p_phone);
+  v_expected_email text := '962' || substr(v_phone, 2) || '@customers.miniartshop.jo';
+  v_caller_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_can_modify boolean := public.is_admin() or (auth.uid() is not null and v_caller_email = v_expected_email);
   v_row public.customers;
 begin
+  if length(v_phone) <> 10 or left(v_phone, 2) <> '07' then
+    raise exception 'Invalid Jordan phone number';
+  end if;
+
+  if exists (select 1 from public.customers where phone = v_phone) then
+    if not v_can_modify then
+      -- Do not allow unauthenticated callers to overwrite or read an existing customer's PII
+      return null;
+    end if;
+
+    update public.customers
+    set full_name = trim(p_full_name),
+        default_delivery_option = coalesce(nullif(p_delivery_option, ''), 'yarmouk_university'),
+        default_governorate = coalesce(nullif(p_governorate, ''), 'irbid'),
+        default_address = case when coalesce(trim(p_address), '') <> '' then trim(p_address) else default_address end,
+        default_pickup_gate = case when coalesce(trim(p_pickup_gate), '') <> '' then trim(p_pickup_gate) else default_pickup_gate end,
+        updated_at = now()
+    where phone = v_phone
+    returning * into v_row;
+    return v_row;
+  end if;
+
   insert into public.customers (
     phone, full_name, default_delivery_option, default_governorate, default_address, default_pickup_gate
   )
@@ -351,13 +376,6 @@ begin
     coalesce(trim(p_address), ''),
     coalesce(trim(p_pickup_gate), '')
   )
-  on conflict (phone) do update
-    set full_name = excluded.full_name,
-        default_delivery_option = excluded.default_delivery_option,
-        default_governorate = excluded.default_governorate,
-        default_address = case when excluded.default_address <> '' then excluded.default_address else customers.default_address end,
-        default_pickup_gate = case when excluded.default_pickup_gate <> '' then excluded.default_pickup_gate else customers.default_pickup_gate end,
-        updated_at = now()
   returning * into v_row;
 
   return v_row;
@@ -374,7 +392,14 @@ set search_path = public
 as $$
 declare
   v_phone text := public.normalize_jordan_phone(p_phone);
+  v_expected_email text := '962' || substr(v_phone, 2) || '@customers.miniartshop.jo';
+  v_caller_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
 begin
+  -- Strictly prevent unauthenticated PII harvesting: only the authenticated owner or admin may read saved profile
+  if not (public.is_admin() or (auth.uid() is not null and v_caller_email = v_expected_email)) then
+    return;
+  end if;
+
   return query
   select * from public.customers
   where phone = v_phone
@@ -382,9 +407,10 @@ begin
 end;
 $$;
 
-grant execute on function public.get_customer_by_phone(text) to anon, authenticated;
+grant execute on function public.get_customer_by_phone(text) to authenticated;
+revoke execute on function public.get_customer_by_phone(text) from anon;
 
--- Unified Tracking RPC: lookup by Order ID OR Customer Phone Number
+-- Unified Tracking RPC: lookup by exact Order ID (>= 8 chars) OR full 10-digit Jordan Phone Number
 create or replace function public.track_orders_by_query(p_query text)
 returns table (
   order_code text,
@@ -410,6 +436,10 @@ declare
   v_clean text := upper(trim(coalesce(p_query, '')));
   v_phone text := public.normalize_jordan_phone(p_query);
 begin
+  if length(v_clean) < 8 and length(v_phone) <> 10 then
+    return;
+  end if;
+
   return query
   select * from (
     select
@@ -418,8 +448,8 @@ begin
       split_part(o.customer_name, ' ', 1) as customer_first_name,
       o.delivery_option,
       o.governorate,
-      o.pickup_gate,
-      o.pickup_time,
+      ''::text as pickup_gate,
+      ''::text as pickup_time,
       o.payment_method,
       o.status,
       o.total_jod,
@@ -428,8 +458,8 @@ begin
       o.created_at,
       o.updated_at
     from public.orders o
-    where upper(o.order_code) = v_clean
-       or (length(v_phone) >= 9 and public.normalize_jordan_phone(o.customer_phone) = v_phone)
+    where (length(v_clean) >= 8 and upper(o.order_code) = v_clean)
+       or (length(v_phone) = 10 and public.normalize_jordan_phone(o.customer_phone) = v_phone)
 
     union all
 
@@ -439,22 +469,86 @@ begin
       split_part(c.customer_name, ' ', 1) as customer_first_name,
       c.delivery_option,
       c.governorate,
-      c.pickup_gate,
-      c.pickup_time,
+      ''::text as pickup_gate,
+      ''::text as pickup_time,
       c.payment_method,
       c.status,
       c.total_jod,
-      ('لوحة مخصصة: ' || c.custom_text || ' (' || c.size_label_ar || ')')::text as summary_ar,
-      ('Custom Painting: ' || c.custom_text || ' (' || c.size_label_en || ')')::text as summary_en,
+      ('طلب مخصص (' || c.artwork_type || ')')::text as summary_ar,
+      ('Custom Order (' || c.artwork_type || ')')::text as summary_en,
       c.created_at,
       c.updated_at
     from public.custom_orders c
-    where upper(c.order_code) = v_clean
-       or (length(v_phone) >= 9 and public.normalize_jordan_phone(c.customer_phone) = v_phone)
+    where (length(v_clean) >= 8 and upper(c.order_code) = v_clean)
+       or (length(v_phone) = 10 and public.normalize_jordan_phone(c.customer_phone) = v_phone)
   ) combined
-  order by combined.created_at desc;
+  order by combined.created_at desc
+  limit 25;
 end;
 $$;
+
+-- Server-side order integrity trigger (prevents price/discount/status tampering via direct REST inserts)
+create or replace function public.enforce_order_integrity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_flat_fee numeric(10, 2);
+  v_promo_pct integer := 0;
+begin
+  if length(trim(coalesce(new.customer_name, ''))) < 2 then
+    raise exception 'Invalid customer name';
+  end if;
+  if length(public.normalize_jordan_phone(new.customer_phone)) <> 10 then
+    raise exception 'Invalid Jordan phone number';
+  end if;
+
+  new.status := 'reviewing';
+
+  select coalesce(flat_delivery_fee_jod, 2.50) into v_flat_fee
+  from public.site_settings where id = 'default' limit 1;
+  v_flat_fee := coalesce(v_flat_fee, 2.50);
+
+  if new.delivery_option = 'yarmouk_university' then
+    new.delivery_fee_jod := 0;
+  else
+    new.delivery_fee_jod := greatest(coalesce(new.delivery_fee_jod, v_flat_fee), v_flat_fee);
+  end if;
+
+  if tg_table_name = 'orders' then
+    if jsonb_typeof(new.items) <> 'array' or jsonb_array_length(new.items) = 0 then
+      raise exception 'Order must contain at least one item';
+    end if;
+
+    if coalesce(trim(new.promo_code), '') <> '' then
+      select discount_percent into v_promo_pct
+      from public.promo_codes
+      where upper(code) = upper(trim(new.promo_code)) and is_active = true
+      limit 1;
+      v_promo_pct := coalesce(v_promo_pct, 0);
+      new.discount_jod := round((new.subtotal_jod * v_promo_pct) / 100.0, 2);
+    else
+      new.discount_jod := 0;
+    end if;
+
+    new.total_jod := greatest(0, round(new.subtotal_jod - new.discount_jod + new.delivery_fee_jod, 2));
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_orders_integrity on public.orders;
+create trigger trg_orders_integrity
+before insert on public.orders
+for each row execute function public.enforce_order_integrity();
+
+drop trigger if exists trg_custom_orders_integrity on public.custom_orders;
+create trigger trg_custom_orders_integrity
+before insert on public.custom_orders
+for each row execute function public.enforce_order_integrity();
 
 grant execute on function public.track_orders_by_query(text) to anon, authenticated;
 
@@ -699,11 +793,13 @@ create policy "Admins delete from products bucket"
   to authenticated
   using (bucket_id = 'products' and public.is_admin());
 
--- `receipts` bucket: public read (for admin preview), customers upload CliQ receipt screenshots, admins delete
+-- `receipts` bucket: admin-only listing (prevents anonymous receipt enumeration), customers upload CliQ screenshots with UUID filenames
 drop policy if exists "Public read receipts bucket" on storage.objects;
-create policy "Public read receipts bucket"
+drop policy if exists "Admins list receipts bucket" on storage.objects;
+create policy "Admins list receipts bucket"
   on storage.objects for select
-  using (bucket_id = 'receipts');
+  to authenticated
+  using (bucket_id = 'receipts' and public.is_admin());
 
 drop policy if exists "Customers upload receipts" on storage.objects;
 create policy "Customers upload receipts"
@@ -716,11 +812,13 @@ create policy "Admins delete receipts"
   to authenticated
   using (bucket_id = 'receipts' and public.is_admin());
 
--- `custom-references` bucket
+-- `custom-references` bucket: admin-only listing (prevents anonymous photo enumeration)
 drop policy if exists "Public read custom references" on storage.objects;
-create policy "Public read custom references"
+drop policy if exists "Admins list custom references" on storage.objects;
+create policy "Admins list custom references"
   on storage.objects for select
-  using (bucket_id = 'custom-references');
+  to authenticated
+  using (bucket_id = 'custom-references' and public.is_admin());
 
 drop policy if exists "Customers upload custom references" on storage.objects;
 create policy "Customers upload custom references"

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { Instagram, MapPin, MessageCircle } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
@@ -13,9 +14,22 @@ export function Footer() {
     <footer className="border-t border-[#686E4E]/20 bg-[#686E4E] pb-16 pt-12 text-[#F5F1EB] dark:border-[#D9A7B0]/15 dark:bg-[#1E211A]">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:grid-cols-3 sm:px-6 lg:px-8">
         <div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-black text-[#F5F1EB]">{t.brand}</span>
-            <span className="text-xs text-[#D9A7B0]">{t.brandHandle}</span>
+          <div className="flex items-center gap-3">
+            <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[#D9A7B0]/60 bg-[#F5F1EB] shadow-sm">
+              <Image
+                src="/images/logo.png"
+                alt="MiniArt Shop Logo"
+                fill
+                loading="lazy"
+                decoding="async"
+                sizes="48px"
+                className="object-cover"
+              />
+            </span>
+            <div>
+              <div className="text-base font-black text-[#F5F1EB]">{t.brand}</div>
+              <div className="text-xs text-[#D9A7B0]">{t.brandHandle}</div>
+            </div>
           </div>
           <p className="mt-2.5 max-w-xs text-xs leading-relaxed text-[#F5F1EB]/80">
             {t.footer.tagline}

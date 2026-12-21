@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -27,18 +28,30 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#686E4E]/20 bg-[#F5F1EB]/95 backdrop-blur-md transition-colors dark:border-[#D9A7B0]/15 dark:bg-[#161813]/95">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        {/* Minimal Wordmark Logo */}
+        {/* Official Circular Brand Logo + Wordmark */}
         <Link
           href="/"
-          className="flex items-baseline gap-2 focus:outline-none"
+          className="flex items-center gap-2.5 focus:outline-none"
           aria-label="MiniArt Shop Home"
         >
-          <span className="text-base font-black tracking-tight text-[#686E4E] dark:text-[#F5F1EB]">
-            {t.brand}
+          <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#686E4E]/30 bg-[#F5F1EB] shadow-sm dark:border-[#D9A7B0]/40">
+            <Image
+              src="/images/logo.png"
+              alt="MiniArt Shop Logo"
+              fill
+              priority
+              sizes="40px"
+              className="object-cover"
+            />
           </span>
-          <span className="hidden text-[11px] font-medium text-[#8D9473] dark:text-[#D9A7B0] sm:inline">
-            {t.brandHandle}
-          </span>
+          <div className="flex flex-col leading-tight">
+            <span className="text-sm font-black tracking-tight text-[#686E4E] dark:text-[#F5F1EB] sm:text-base">
+              {t.brand}
+            </span>
+            <span className="hidden text-[10px] font-semibold text-[#8D9473] dark:text-[#D9A7B0] sm:inline">
+              {t.brandHandle}
+            </span>
+          </div>
         </Link>
 
         {/* Clean Editorial Navigation Links */}
